@@ -24,6 +24,9 @@ A Godspeed driver, created by `godspeed new driver {{name}}` against GodspeedOS 
   why it is asked about on its own.
 - **A device a GodspeedOS driver already drives**: installing this one stops that driver for the device, and
   uninstalling it starts that driver again.
+- **Not any other device's configuration.** A contract that asks for `pci_cfg`, reading every PCI device's
+  configuration, is refused by `godspeed check` and at install: finding devices is the system's job, and a
+  driver is told where its own one is.
 - **A USB device**, instead of a PCI one: name it by `hw_usb = "vvvv:pppp"` in place of `hw_pci_class`,
   `hw_pci_bar`, `hw_pci_irq` and `hw_dma` - a USB driver has no interrupt or DMA of its own, they are its host's,
   and a contract that asks for them is refused at install. Reach it through its host with

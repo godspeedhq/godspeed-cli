@@ -162,6 +162,29 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
         );
     }
 
+    // `pci_cfg` (reading ANY PCI device's configuration) is the SYSTEM's: bus discovery is its job, and a driver is
+    // told where its own device is. No package is given it - GodspeedOS refuses one that asks, at `godspeed verify`,
+    // at install and at every start (`services/godspeed-pm/src/check.rs`, 2026-12-04). The schema allows the key
+    // because the OS's own drivers' contracts use it, so this says so before anything is built.
+    let pci_cfg = contract
+        .get("capabilities")
+        .and_then(|c| c.get("pci_cfg"))
+        .and_then(|h| h.as_bool())
+        .unwrap_or(false);
+    if pci_cfg {
+        problems.push(
+            problem(format!(
+                "The contract {} asks for `pci_cfg`, reading every PCI device's configuration: that is the system's \
+                 alone, and GodspeedOS refuses a package that asks for it.",
+                rel.display(),
+            ))
+            .next(
+                "Remove `pci_cfg` from [capabilities]. A driver names its device with `hw_pci_class`, and the \
+                   system finds it and grants that one device.",
+            ),
+        );
+    }
+
     // A PEER THAT IS A PACKAGE MUST BE REQUIRED (GodspeedOS docs/developer-services-design.md 16.2): a built-in
     // service has a plain name and comes with the OS; one named publisher/name is installed by someone, and a
     // package that talks to it without requiring it would install, start, and find nobody there.
