@@ -244,6 +244,40 @@ fn only_a_service_may_declare_handover() {
 }
 
 #[test]
+fn no_package_may_ask_for_pci_cfg() {
+    // Reading every PCI device's configuration is the system's alone; GodspeedOS refuses a package that asks for it
+    // at install. `check` says so first, for every kind, before anything is built.
+    let dir = scratch("pci_cfg_kinds");
+    let os = fixture_os();
+    for kind in ["driver", "service"] {
+        let name = format!("c{kind}");
+        assert_eq!(code(&godspeed(&dir, Some(&os), &["new", kind, &name])), 0);
+        let p = dir.join(&name);
+        let c = p.join("contracts").join(format!("{name}.toml"));
+        let text = std::fs::read_to_string(&c).unwrap_or_default();
+        assert!(
+            text.contains("[capabilities]"),
+            "{name}: its contract has a [capabilities] table"
+        );
+        let before = godspeed(&p, Some(&os), &["check"]);
+        assert!(
+            !stderr(&before).contains("pci_cfg"),
+            "{kind}: not refused before the key: {}",
+            stderr(&before)
+        );
+        std::fs::write(&c, text.replacen("[capabilities]", "[capabilities]\npci_cfg = true", 1)).unwrap_or_default();
+        let o = godspeed(&p, Some(&os), &["check"]);
+        assert_ne!(code(&o), 0, "{kind} asking for pci_cfg must be refused");
+        assert!(stderr(&o).contains("asks for `pci_cfg`"), "{kind}: {}", stderr(&o));
+        assert!(
+            !stderr(&o).contains("'pci_cfg' was unexpected"),
+            "{kind}: refused by this rule, not the schema: {}",
+            stderr(&o)
+        );
+    }
+}
+
+#[test]
 fn names_follow_the_os_contract_schema() {
     let dir = scratch("names");
     let os = fixture_os();
