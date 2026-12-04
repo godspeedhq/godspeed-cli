@@ -1157,7 +1157,20 @@ fn run_installed(home: &Path, exe: &Path, releases: Option<&str>, args: &[&str])
     if let Some(r) = releases {
         c.env("GODSPEED_TEST_RELEASES_URL", r);
     }
-    c.output().unwrap()
+    // The binary was copied here a moment ago. On Linux, a child another test forks while the copy is open inherits
+    // its write descriptor until that child execs, and running a file open for writing is refused (ETXTBSY). The
+    // copy is long closed; only the stranger's fork still has it. So wait for it, a bounded number of times, and
+    // fail on anything else at once.
+    for _ in 0..50 {
+        match c.output() {
+            // ETXTBSY is 26 on Linux and macOS (`ErrorKind::ExecutableFileBusy` is newer than the MSRV).
+            Err(e) if cfg!(unix) && e.raw_os_error() == Some(26) => {
+                std::thread::sleep(std::time::Duration::from_millis(20))
+            }
+            r => return r.unwrap(),
+        }
+    }
+    panic!("{} stayed busy for a second after it was copied", exe.display())
 }
 
 fn stdout(o: &Output) -> String {
