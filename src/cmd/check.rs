@@ -185,6 +185,27 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
         );
     }
 
+    // `console_push` (typing into the shell's input, as a keyboard does) is the SYSTEM's too: keystrokes are
+    // commands, so a holder is inside the shell's trust perimeter (GodspeedOS CLAUDE.md 6.4, SEC-2), and only the
+    // OS's own USB hosts hold it. No package is given it - GodspeedOS refuses one that asks, at `godspeed verify`, at
+    // install and at every start (`services/godspeed-pm/src/check.rs`, 2026-12-06). It is not needed to print.
+    let console_push = contract
+        .get("capabilities")
+        .and_then(|c| c.get("console_push"))
+        .and_then(|h| h.as_bool())
+        .unwrap_or(false);
+    if console_push {
+        problems.push(
+            problem(format!(
+                "The contract {} asks for `console_push`, typing into the shell's input as a keyboard does: that is                  the system's USB hosts' alone, and GodspeedOS refuses a package that asks for it.",
+                rel.display(),
+            ))
+            .next(
+                "Remove `console_push` from [capabilities]. Printing needs only `log_write`; a USB keyboard is                    read by the system's own USB host.",
+            ),
+        );
+    }
+
     // A PEER THAT IS A PACKAGE MUST BE REQUIRED (GodspeedOS docs/developer-services-design.md 16.2): a built-in
     // service has a plain name and comes with the OS; one named publisher/name is installed by someone, and a
     // package that talks to it without requiring it would install, start, and find nobody there.
