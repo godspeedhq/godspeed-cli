@@ -321,6 +321,49 @@ console_push = true",
 }
 
 #[test]
+fn no_package_may_ask_for_the_system_storage_keys() {
+    // The USB disk the system keeps its files on, and a device left out of the IOMMU, are the system's alone;
+    // GodspeedOS refuses a package that asks for either. `check` says so first, for every kind.
+    let dir = scratch("system_only_kinds");
+    let os = fixture_os();
+    for (key, line) in [
+        ("hw_usb_class", "hw_usb_class = \"08\""),
+        ("hw_confine", "hw_confine = false"),
+    ] {
+        for kind in ["driver", "service"] {
+            let name = format!("s{kind}{}", key.len());
+            assert_eq!(code(&godspeed(&dir, Some(&os), &["new", kind, &name])), 0);
+            let p = dir.join(&name);
+            let c = p.join("contracts").join(format!("{name}.toml"));
+            let text = std::fs::read_to_string(&c).unwrap_or_default();
+            assert!(
+                text.contains("[capabilities]"),
+                "{name}: its contract has a [capabilities] table"
+            );
+            let before = godspeed(&p, Some(&os), &["check"]);
+            assert!(
+                !stderr(&before).contains(key),
+                "{kind}: not refused before {key}: {}",
+                stderr(&before)
+            );
+            std::fs::write(
+                &c,
+                text.replacen("[capabilities]", &format!("[capabilities]\n{line}"), 1),
+            )
+            .unwrap_or_default();
+            let o = godspeed(&p, Some(&os), &["check"]);
+            assert_ne!(code(&o), 0, "{kind} asking for {key} must be refused");
+            assert!(stderr(&o).contains(&format!("`{key}")), "{kind}, {key}: {}", stderr(&o));
+            assert!(
+                !stderr(&o).contains(&format!("'{key}' was unexpected")),
+                "{kind}, {key}: refused by this rule, not the schema: {}",
+                stderr(&o)
+            );
+        }
+    }
+}
+
+#[test]
 fn names_follow_the_os_contract_schema() {
     let dir = scratch("names");
     let os = fixture_os();
