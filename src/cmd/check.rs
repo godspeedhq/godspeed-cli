@@ -197,11 +197,45 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
     if console_push {
         problems.push(
             problem(format!(
-                "The contract {} asks for `console_push`, typing into the shell's input as a keyboard does: that is                  the system's USB hosts' alone, and GodspeedOS refuses a package that asks for it.",
+                "The contract {} asks for `console_push`, typing into the shell's input as a keyboard does: that is \
+                 the system's USB hosts' alone, and GodspeedOS refuses a package that asks for it.",
                 rel.display(),
             ))
             .next(
-                "Remove `console_push` from [capabilities]. Printing needs only `log_write`; a USB keyboard is                    read by the system's own USB host.",
+                "Remove `console_push` from [capabilities]. Printing needs only `log_write`; a USB keyboard is \
+                   read by the system's own USB host.",
+            ),
+        );
+    }
+
+    // `hw_usb_class` (the USB disk the system keeps its files on) and `hw_confine = false` (a PCI device left out of
+    // the IOMMU) are the SYSTEM's too: the first is the system's storage driver's, given the USB host that reports a
+    // disk; the second only a built-in driver with its reason recorded may have. GodspeedOS refuses a package that
+    // asks for either, at `godspeed verify`, at install and at every start (`services/godspeed-pm/src/check.rs`,
+    // 2026-12-06). The schema allows both because the OS's own `block-driver` uses them.
+    let caps = contract.get("capabilities");
+    if caps.and_then(|c| c.get("hw_usb_class")).is_some() {
+        problems.push(
+            problem(format!(
+                "The contract {} asks for `hw_usb_class`, the USB disk the system keeps its files on: that is the \
+                 system's storage driver's alone, and GodspeedOS refuses a package that asks for it.",
+                rel.display(),
+            ))
+            .next(
+                "Remove `hw_usb_class` from [capabilities]. A USB device driver names its device by vendor and \
+                   product with `hw_usb`.",
+            ),
+        );
+    }
+    if caps.and_then(|c| c.get("hw_confine")).and_then(|h| h.as_bool()) == Some(false) {
+        problems.push(
+            problem(format!(
+                "The contract {} asks not to be confined by the IOMMU (`hw_confine = false`): only a built-in \
+                 driver with a recorded reason may be, and GodspeedOS refuses a package that asks.",
+                rel.display(),
+            ))
+            .next(
+                "Remove `hw_confine` from [capabilities]. A driver's DMA is confined where the machine can confine it.",
             ),
         );
     }
