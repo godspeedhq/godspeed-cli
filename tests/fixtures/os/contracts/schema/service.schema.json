@@ -47,6 +47,14 @@
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
           "description": "Endpoint names this service owns and may receive on."
         },
+        "hw_usb_class": {
+          "type": "string",
+          "description": "SYSTEM-ONLY: the system's storage driver's USB disk, by interface class (`08`). A package that asks for it is refused."
+        },
+        "hw_confine": {
+          "type": "boolean",
+          "description": "SYSTEM-ONLY when false: a driver's PCI device left out of the IOMMU, honoured for a built-in whose reason the supervisor records. A package that says false is refused."
+        },
         "console_push": {
    "type": "boolean",
    "description": "Authority to push bytes into the console INPUT ring the shell reads as typed commands (privbits::CONSOLE_PUSH; 6.4 SEC-2) - the keyboard drivers' job. It is NOT needed to print: `godspeed::io` prints through ConsoleWrite, which the kernel gates on LOG_WRITE. Granted from the spawn request, like every other privilege; declared here because 13.6 makes the contract the reviewable statement of what a service may do. `scripts/contract_check.py` fails a declaration the crate's code never uses (no `console_push(` call), because an unused grant of keystroke authority is an over-grant."
