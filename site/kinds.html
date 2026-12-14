@@ -174,6 +174,10 @@ match irq.wait(&amp;ctx, Budget::ms(1000)) {      // bounded by time, never by a
       logs <code>device id 0x010000ed, alive true, 5! = 120 by interrupt, 64 bytes through DMA and back intact</code>.</li>
       <li><strong>The interrupt, the arena, a device taken over and a USB device need GodspeedOS v0.31.0 or
       later.</strong> On v0.30.0 a driver package is given its registers only.</li>
+      <li><strong>Driving a real device</strong>, from the Linux, BSD or u-boot driver that already drives it: the
+      method, what the contract does and does not do for you, and every driver in GodspeedOS as a worked example
+      are in <a href="https://godspeedhq.github.io/godspeed-os/design/driver-porting.html">Porting a driver</a>,
+      in the GodspeedOS book. This page does not repeat it, so the two cannot disagree.</li>
     </ul>
   </section>
 
