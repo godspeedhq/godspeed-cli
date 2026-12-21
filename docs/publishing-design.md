@@ -7,6 +7,11 @@ uses it. Phase 2 (trusted publishing from CI, section 4) is not built, and neith
 Storage is chosen: the Cloudflare R2 bucket `godspeedos-packages`, with a custom domain to come. Everything
 else here is built so that choice stays an implementation detail (CLAUDE.md, "External Services").
 
+**When the custom domain comes,** its address goes in front of `OFFICIAL_ADDRESSES` (`src/registry.rs`) in a
+release, and the `workers.dev` address stays listed while it answers. The CLI treats every address on that list
+as one registry, pinned by one root: a token, the trust remembered for it and a `login` default are filed under
+the oldest address, so nobody logs in again and nothing is trusted afresh. No domain is assumed before then.
+
 ---
 
 ## 1. Shape

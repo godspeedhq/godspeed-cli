@@ -83,7 +83,9 @@ pub fn login(flag: Option<&str>, with_token: bool) -> Result<()> {
             Answer::Refused(r) => return Err(registry::refused("log in", &url, &r).into()),
             Answer::Unknown(why) => return Err(registry::unreachable("log in", Stage::Authentication, &why).into()),
         };
-        creds.registries.insert(url.clone(), Entry { token });
+        creds
+            .registries
+            .insert(registry::key(&url).to_string(), Entry { token });
         creds.default = Some(url.clone());
         let path = creds.save()?;
         println!("Logged in to {url} as {}.", me.account);
@@ -94,7 +96,7 @@ pub fn login(flag: Option<&str>, with_token: bool) -> Result<()> {
     }
 
     // A token already here: say where it stands, and replace it only if it can never work again.
-    if let Some(entry) = creds.registries.get(&url).cloned() {
+    if let Some(entry) = creds.registries.get(registry::key(&url)).cloned() {
         let fp = fingerprint(&entry.token);
         match Client::new(&url, Some(entry.token)).whoami() {
             Answer::Done(me) => {
@@ -122,7 +124,9 @@ pub fn login(flag: Option<&str>, with_token: bool) -> Result<()> {
 
     let token = new_token()?;
     let fp = fingerprint(&token);
-    creds.registries.insert(url.clone(), Entry { token });
+    creds
+        .registries
+        .insert(registry::key(&url).to_string(), Entry { token });
     creds.default = Some(url.clone());
     let path = creds.save()?;
     println!(
@@ -182,8 +186,8 @@ pub fn logout(flag: Option<&str>) -> Result<()> {
     let revoked = Client::new(&url, Some(token)).logout();
 
     // The local copy goes whatever the registry said: the user asked for it gone.
-    let had = creds.registries.remove(&url).is_some();
-    if creds.default.as_deref() == Some(url.as_str()) {
+    let had = creds.registries.remove(registry::key(&url)).is_some();
+    if creds.default.as_deref().map(registry::key) == Some(registry::key(&url)) {
         creds.default = None;
     }
     if had {

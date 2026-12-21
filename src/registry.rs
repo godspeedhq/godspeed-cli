@@ -16,9 +16,13 @@ use std::time::Duration;
 /// The official Godspeed registry: used when nothing names another. A default only - a package names no
 /// registry, and `--registry`, `GODSPEED_REGISTRY` and `login` choose any other.
 ///
-/// The address is temporary (it moves to a custom domain); when it moves, this changes in a release, and the
-/// old address keeps answering meanwhile.
-pub const OFFICIAL: &str = "https://godspeed-registry.bankole-422.workers.dev";
+/// The address is [`OFFICIAL_ADDRESSES`]' first: the one used when nothing names another.
+pub const OFFICIAL: &str = OFFICIAL_ADDRESSES[0];
+/// Every address the official registry answers at, newest first. It is ONE registry - one root, pinned by
+/// [`OFFICIAL_ROOT`] - whichever address reaches it, so a token, the trust remembered for it and a `login`
+/// default are the same at each (`key`). A new address goes in FRONT, in a release, and the ones it replaces
+/// stay listed for as long as they still answer: nobody logs in again, and nothing is trusted afresh.
+pub const OFFICIAL_ADDRESSES: &[&str] = &["https://godspeed-registry.bankole-422.workers.dev"];
 /// The digest of the official registry's root 1: on first contact with OFFICIAL, its root is accepted only if
 /// it has this digest, as if `--trust-root` had been given. Later roots are each verified by the one before.
 pub const OFFICIAL_ROOT: &str = "sha256:d769d1a64c3105c8da0ffcc2f54aba1c3a16ce4ae707a6d206556f08824a146d";
@@ -122,7 +126,14 @@ pub fn resolve(flag: Option<&str>, creds: &Credentials) -> Result<String, Diagno
     let url = flag
         .map(String::from)
         .or_else(|| std::env::var(REGISTRY_ENV).ok().filter(|v| !v.is_empty()))
-        .or_else(|| creds.default.clone())
+        // A `login` default at any of the official registry's addresses is the official registry, reached at
+        // its current one; any other default is used as saved.
+        .or_else(|| {
+            creds
+                .default
+                .clone()
+                .map(|d| if is_official(&d) { OFFICIAL.to_string() } else { d })
+        })
         .unwrap_or_else(|| OFFICIAL.to_string());
     let url = url.trim_end_matches('/').to_string();
     if !(url.starts_with("https://") || url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost")) {
@@ -142,7 +153,7 @@ pub fn token(registry: &str, creds: &Credentials) -> Result<(String, &'static st
     if let Some(t) = std::env::var(TOKEN_ENV).ok().filter(|t| !t.is_empty()) {
         return Ok((t, TOKEN_ENV));
     }
-    match creds.registries.get(registry) {
+    match creds.registries.get(key(registry)) {
         Some(e) => Ok((e.token.clone(), "stored credentials")),
         None => Err(Diagnostic::new(
             Kind::AuthenticationFailure,
@@ -424,4 +435,68 @@ pub fn unreachable(doing: &str, stage: Stage, why: &str) -> Diagnostic {
          the upload resumes where it stopped."
     };
     Diagnostic::new(Kind::RegistryUnavailable, stage, doing.to_string(), format!("{why}.")).next(next)
+}
+
+/// Whether `url` is one of the official registry's addresses ([`OFFICIAL_ADDRESSES`]).
+pub fn is_official(url: &str) -> bool {
+    official_in(OFFICIAL_ADDRESSES, url)
+}
+
+/// What a registry's token and remembered trust are filed under: the official registry's under its OLDEST
+/// address, the one every file already written names, so adding an address moves nothing; any other
+/// registry's under its own address.
+pub fn key(url: &str) -> &str {
+    key_in(OFFICIAL_ADDRESSES, url)
+}
+
+fn official_in(list: &[&str], url: &str) -> bool {
+    let url = url.trim_end_matches('/');
+    list.contains(&url)
+}
+
+fn key_in<'u>(list: &[&'static str], url: &'u str) -> &'u str {
+    match list.last() {
+        Some(oldest) if official_in(list, url) => oldest,
+        _ => url.trim_end_matches('/'),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD: &str = "https://godspeed-registry.bankole-422.workers.dev";
+
+    #[test]
+    fn today_the_official_registry_has_one_address() {
+        assert_eq!(OFFICIAL_ADDRESSES, [OLD]);
+        assert_eq!(OFFICIAL, OLD);
+        assert!(is_official(OLD) && is_official(&format!("{OLD}/")));
+        assert_eq!(key(OLD), OLD);
+        assert!(!is_official("https://example.org"));
+        assert_eq!(key("https://example.org/"), "https://example.org");
+    }
+
+    #[test]
+    fn an_added_address_files_under_the_oldest() {
+        // The list as it would be once an address is added in front of today's.
+        let list: &[&'static str] = &["https://registry.example", OLD];
+        assert!(official_in(list, "https://registry.example/"));
+        assert_eq!(key_in(list, "https://registry.example"), OLD);
+        assert_eq!(key_in(list, OLD), OLD);
+        assert_eq!(key_in(list, "https://other.example"), "https://other.example");
+    }
+
+    #[test]
+    fn a_token_stored_at_the_official_address_is_found_by_its_key() {
+        let mut creds = Credentials::default();
+        creds
+            .registries
+            .insert(OLD.to_string(), Entry { token: "gsp_x".into() });
+        assert_eq!(
+            creds.registries.get(key(OFFICIAL)).map(|e| e.token.as_str()),
+            Some("gsp_x")
+        );
+        assert!(!creds.registries.contains_key(key("https://example.org")));
+    }
 }
