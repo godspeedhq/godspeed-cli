@@ -70,7 +70,8 @@ struct TrustState {
 }
 
 fn state_dir(url: &str) -> std::result::Result<PathBuf, Diagnostic> {
-    let name: String = url
+    // The official registry's trust is one record whatever address reached it (`registry::key`).
+    let name: String = registry::key(url)
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect();
@@ -513,7 +514,7 @@ pub fn run(
             let sig = required(&src, &doing, "trust/root/1.sig", METADATA_LIMIT)?;
             let digest = Sha256Digest::of(first.as_bytes());
             // The official registry's root is pinned in this binary; any other is trusted on first use.
-            let built_in = (url == registry::OFFICIAL).then_some(registry::OFFICIAL_ROOT);
+            let built_in = registry::is_official(&url).then_some(registry::OFFICIAL_ROOT);
             if let Some(want) = pin.or(built_in) {
                 if want != digest.to_string() {
                     return Err(fail(TrustError::DigestMismatch(if pin.is_some() {
