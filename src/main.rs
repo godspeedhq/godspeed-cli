@@ -57,6 +57,12 @@ enum Command {
         /// The namespace a package of it is published under (a service's `publisher` in godspeed.toml)
         #[arg(long, value_name = "NAME")]
         publisher: Option<String>,
+        /// A driver for this PCI chip: its vendor and device, as in 8086:3b32
+        #[arg(long, value_name = "VENDOR:DEVICE", requires = "class")]
+        pci: Option<String>,
+        /// The chip's PCI class: six hex digits, as in 118000
+        #[arg(long, value_name = "CLASS", requires = "pci")]
+        class: Option<String>,
         /// The GodspeedOS release to build against (default: the latest)
         #[arg(long, value_name = "VERSION")]
         os_release: Option<String>,
@@ -74,11 +80,17 @@ enum Command {
     },
     /// Run the project's tests
     Test,
-    /// Run the project on a target (not available yet)
+    /// Put the program on the machine whose console is open, start it, and show what it says
     Run {
-        /// qemu | hardware
-        #[arg(long, default_value = "qemu")]
+        /// hardware (the machine at `scripts/board_console.py`) | qemu (not available yet)
+        #[arg(long, default_value = "hardware")]
         target: String,
+        /// The machine's architecture
+        #[arg(long, value_name = "ISA", default_value = "x86_64")]
+        arch: String,
+        /// How long to show what the program logs
+        #[arg(long, value_name = "SECONDS", default_value_t = 5)]
+        secs: u64,
     },
     /// Build every architecture and assemble a verified package directory
     Package {
@@ -302,11 +314,20 @@ fn dispatch(cli: Cli) -> diag::Result<()> {
             name,
             dir,
             publisher,
+            pci,
+            class,
             os_release,
         } => {
             let want = os_release.as_deref().map_or(Want::Latest, Want::Release);
             let platform = Platform::locate(os, want)?;
-            let root = cmd::new::run(&platform, &kind, &name, dir.as_deref(), publisher.as_deref())?;
+            let root = cmd::new::run(
+                &platform,
+                &kind,
+                &name,
+                dir.as_deref(),
+                publisher.as_deref(),
+                pci.as_deref().zip(class.as_deref()),
+            )?;
             println!(
                 "Created {kind} {name} in {} (GodspeedOS {})",
                 root.display(),
@@ -350,15 +371,20 @@ fn dispatch(cli: Cli) -> diag::Result<()> {
             println!("All tests passed.");
             Ok(())
         }
-        Command::Run { target } => match target.as_str() {
-            "qemu" | "hardware" => Err(cmd::unavailable::run_service("run").into()),
+        Command::Run { target, arch, secs } => match target.as_str() {
+            "hardware" => {
+                let project = current_project()?;
+                let platform = Platform::locate(os, Want::Project(&project))?;
+                cmd::run::run(&platform, &project, Some(&arch), secs)
+            }
+            "qemu" => Err(cmd::unavailable::run_service("run").into()),
             other => Err(Diagnostic::new(
                 diag::Kind::UnavailableTarget,
                 diag::Stage::Validation,
                 format!("run on \"{other}\""),
                 "There is no such run target.",
             )
-            .expected("qemu or hardware")
+            .expected("hardware or qemu")
             .into()),
         },
         Command::Package { arch, out, local, json } => {

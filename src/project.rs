@@ -105,8 +105,9 @@ impl Project {
         let mpath = root.join(MANIFEST);
         let text = std::fs::read_to_string(&mpath).map_err(|e| Diagnostic::io("read the project", &mpath, &e))?;
         let raw: RawManifest = toml::from_str(&text).map_err(|e| {
-            invalid("read the project", format!("{MANIFEST} is not valid: {}", e.message())).expected(
-                "format = 1, kind = \"service\" | \"library\", and for a service contract = \"contracts/<name>.toml\"",
+            invalid("read the project", format!("{MANIFEST} is not valid: {}", e.to_string().trim_end())).expected(
+                "format = 1; kind = \"service\", \"utility\", \"app\", \"driver\" or \"library\"; contract = \"contracts/<name>.toml\", but for a \
+                 library; and packages it needs in one table, [requires], as \"publisher/name\" = \"^1.2.0\"",
             )
         })?;
         if raw.format != FORMAT {

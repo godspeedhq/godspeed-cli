@@ -24,5 +24,5 @@ or later):
     godspeed fetch <publisher>/{{name}}
     godspeed install <publisher>/{{name}}
 
-The supervisor starts it, and starts it again at every boot. `godspeed run` and `godspeed test` refuse a service,
-and say why: nothing yet boots a machine with your program already on it.
+The supervisor starts it, and starts it again at every boot. With a machine whose console is open on this
+one, `godspeed run` does all of this and shows what the service logs (the CLI's README, "Trying a change on a machine").

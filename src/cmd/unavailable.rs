@@ -6,17 +6,22 @@
 
 use crate::diag::{Diagnostic, Kind, Stage};
 
-/// `run` and `test` for a program: blocked on the OS.
+/// `run --target qemu` and `test` for a program: blocked on the OS.
 pub fn run_service(verb: &str) -> Diagnostic {
     Diagnostic::new(
         Kind::NotProvidedByOs,
         Stage::Setup,
         format!("{verb} a program"),
-        "A program built outside the GodspeedOS tree runs only as a package installed on a Godspeed machine, and          there is no public way yet for this CLI to boot one - in QEMU or on hardware - with your program on it.          Doing it anyway would mean this CLI building the OS image itself, which it does not do.",
+        "A program built outside the GodspeedOS tree runs only as a package installed on a Godspeed machine, and \
+         there is no public way yet for this CLI to boot one in QEMU with your program on it. \
+         Doing it anyway would mean this CLI building the OS image itself, which it does not do.",
     )
     .expected("an OS interface that boots a machine with a package already installed")
     .next(
-        "Build and check it now with `godspeed build` and `godspeed check`. To run it today, `godspeed package                --local` writes a `.gsp` file; on a Godspeed machine, trust your key and `godspeed install <file>.gsp`                at its `gsh>` prompt.",
+        "`godspeed run` puts it on a machine you have. Without its console, `godspeed package \
+         --local` writes a `.gsp` file; on a Godspeed machine, trust your key and `godspeed install <file>.gsp` \
+         at its `gsh>` prompt. Parts that touch no device can be tested here: put a Cargo project of their tests in \
+         `tests/`, and `godspeed test` runs it.",
     )
 }
 

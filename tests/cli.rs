@@ -502,12 +502,99 @@ fn run_and_service_test_say_the_os_cannot_do_it_yet() {
     let os = fixture_os();
     assert_eq!(code(&godspeed(&dir, Some(&os), &["new", "service", "hello"])), 0);
     let p = dir.join("hello");
-    for args in [&["run"][..], &["run", "--target", "hardware"], &["test"]] {
+    for args in [&["run", "--target", "qemu"][..], &["test"]] {
         let o = godspeed(&p, Some(&os), args);
         assert_eq!(code(&o), 20, "{args:?}");
         // The reason names what is missing (booting a machine with the program on it) and how to run it today.
         assert!(stderr(&o).contains("boot one"), "{args:?}");
         assert!(stderr(&o).contains("godspeed install"), "{args:?}");
+    }
+    // A machine is reached through the OS's own console script: without it, the reason is said and nothing is built.
+    let o = godspeed(&p, Some(&os), &["run"]);
+    assert_ne!(code(&o), 0);
+    assert!(stderr(&o).contains("board_console.py"), "{}", stderr(&o));
+    assert!(!p.join("target").exists());
+}
+
+/// `--pci` writes a driver for that chip, tests and all; anything that is not a chip is refused and nothing is written.
+#[test]
+fn a_driver_for_a_named_chip() {
+    let dir = scratch("chip");
+    let os = fixture_os();
+    let new = |kind: &str, name: &str, pci: &str, class: &str| {
+        godspeed(&dir, Some(&os), &["new", kind, name, "--pci", pci, "--class", class])
+    };
+    let o = new("driver", "chip", "8086:3B32", "118000");
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let p = dir.join("chip");
+    let contract = std::fs::read_to_string(p.join("contracts/chip.toml")).unwrap();
+    assert!(
+        contract.contains("\"8086:3b32\"") && contract.contains("\"118000\""),
+        "{contract}"
+    );
+    for f in [
+        "src/main.rs",
+        "src/chip.rs",
+        "tests/lib.rs",
+        "tests/Cargo.toml",
+        "README.md",
+        "gdcs.toml",
+    ] {
+        assert!(!std::fs::read_to_string(p.join(f)).unwrap().contains("{{"), "{f}");
+    }
+    let bad = [
+        ("driver", "8086", "118000"),
+        ("driver", "8086:3b32", "1180"),
+        ("driver", "8086:3b3g", "118000"),
+        ("service", "8086:3b32", "118000"),
+    ];
+    for (kind, pci, class) in bad {
+        assert_eq!(code(&new(kind, "bad", pci, class)), 10, "{kind} {pci} {class}");
+        assert!(!dir.join("bad").exists());
+    }
+    assert_ne!(
+        code(&godspeed(
+            &dir,
+            Some(&os),
+            &["new", "driver", "half", "--pci", "8086:3b32"]
+        )),
+        0
+    );
+}
+
+/// What needs no device is tested on the workstation: a Cargo project in the program's `tests/`.
+#[test]
+fn a_programs_own_tests_run_here() {
+    let dir = scratch("own_tests");
+    let os = fixture_os();
+    assert_eq!(code(&godspeed(&dir, Some(&os), &["new", "service", "hello"])), 0);
+    let p = dir.join("hello");
+    std::fs::create_dir(p.join("tests")).unwrap();
+    std::fs::write(
+        p.join("tests/Cargo.toml"),
+        "[package]\nname = \"t\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\npath = \"lib.rs\"\n[workspace]\n",
+    )
+    .unwrap();
+    for (body, want) in [("assert_eq!(1, 1)", 0), ("assert_eq!(1, 2)", 15)] {
+        std::fs::write(p.join("tests/lib.rs"), format!("#[test]\nfn one() {{ {body} }}\n")).unwrap();
+        let o = godspeed(&p, Some(&os), &["test"]);
+        assert_eq!(code(&o), want, "{}", stderr(&o));
+    }
+}
+
+/// A mistake in the manifest is answered with its line, and with every kind there is.
+#[test]
+fn a_bad_manifest_says_where_and_what_was_expected() {
+    let dir = scratch("bad_manifest");
+    let os = fixture_os();
+    assert_eq!(code(&godspeed(&dir, Some(&os), &["new", "driver", "hello"])), 0);
+    let m = dir.join("hello/godspeed.toml");
+    let text = std::fs::read_to_string(&m).unwrap() + "\n[[requires]]\nname = \"a/b\"\n";
+    let line = text.lines().position(|l| l == "[[requires]]").unwrap() + 1;
+    std::fs::write(&m, text).unwrap();
+    let o = godspeed(&dir.join("hello"), Some(&os), &["check"]);
+    for want in [&format!("line {line}")[..], "driver", "utility", "[requires]"] {
+        assert!(stderr(&o).contains(want), "{want}: {}", stderr(&o));
     }
 }
 

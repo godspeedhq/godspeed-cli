@@ -148,6 +148,54 @@ const DRIVER: &[File] = &[
     },
 ];
 
+/// A driver for the PCI chip that `--pci` names: registers, a question answered, and its tests.
+const CHIP: &[File] = &[
+    File {
+        path: "godspeed.toml",
+        body: include_str!("../../templates/driver/godspeed.toml"),
+    },
+    File {
+        path: "Cargo.toml",
+        body: include_str!("../../templates/service/Cargo.toml.template"),
+    },
+    File {
+        path: "contracts/{{name}}.toml",
+        body: include_str!("../../templates/chip/contracts/contract.toml"),
+    },
+    File {
+        path: "gdcs.toml",
+        body: include_str!("../../templates/chip/gdcs.toml"),
+    },
+    File {
+        path: "src/main.rs",
+        body: include_str!("../../templates/chip/src/main.rs"),
+    },
+    File {
+        path: "src/chip.rs",
+        body: include_str!("../../templates/chip/src/chip.rs"),
+    },
+    File {
+        path: "tests/Cargo.toml",
+        body: include_str!("../../templates/chip/tests/Cargo.toml.template"),
+    },
+    File {
+        path: "tests/lib.rs",
+        body: include_str!("../../templates/chip/tests/lib.rs"),
+    },
+    File {
+        path: "README.md",
+        body: include_str!("../../templates/chip/README.md"),
+    },
+    File {
+        path: "rust-toolchain.toml",
+        body: TOOLCHAIN,
+    },
+    File {
+        path: ".gitignore",
+        body: GITIGNORE,
+    },
+];
+
 const LIBRARY: &[File] = &[
     File {
         path: "godspeed.toml",
@@ -187,6 +235,7 @@ pub fn run(
     name: &str,
     dir: Option<&Path>,
     publisher: Option<&str>,
+    chip: Option<(&str, &str)>,
 ) -> Result<PathBuf> {
     let kind = match kind {
         "service" => ProjectKind::Service,
@@ -218,6 +267,9 @@ pub fn run(
     };
 
     check_name(platform, name)?;
+    if let Some((pci, class)) = chip {
+        check_chip(kind, pci, class)?;
+    }
     if let Some(p) = publisher {
         check_publisher(kind, p)?;
     }
@@ -238,6 +290,7 @@ pub fn run(
         ProjectKind::Service => SERVICE,
         ProjectKind::Utility => UTILITY,
         ProjectKind::App => APP,
+        ProjectKind::Driver if chip.is_some() => CHIP,
         ProjectKind::Driver => DRIVER,
         ProjectKind::Library => LIBRARY,
     };
@@ -247,8 +300,12 @@ pub fn run(
         .map(|t| format!("\"{t}\""))
         .collect::<Vec<_>>()
         .join(", ");
+    let (pci, class) = chip.unwrap_or_default();
+    let (pci, class) = (pci.to_lowercase(), class.to_lowercase());
     let fill = |s: &str| {
         s.replace("{{name}}", name)
+            .replace("{{pci}}", &pci)
+            .replace("{{class}}", &class)
             .replace("{{tag}}", &platform.tag())
             .replace("{{os}}", &platform.version)
             .replace("{{git}}", OS_GIT_URL)
@@ -296,6 +353,29 @@ fn check_publisher(kind: ProjectKind, publisher: &str) -> Result<()> {
         "A publisher is the first part of a package name (alice in alice/hello), and this is not one.",
     )
     .expected("at most 64 lowercase letters, digits and hyphens, starting with a letter")
+    .into())
+}
+
+/// `--pci` and `--class`, as the contract writes them.
+fn check_chip(kind: ProjectKind, pci: &str, class: &str) -> Result<()> {
+    let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
+    let problem = if kind != ProjectKind::Driver {
+        "Only a driver is given a device."
+    } else if !pci.split_once(':').is_some_and(|(v, d)| hex(v, 4) && hex(d, 4)) {
+        "--pci is not a vendor and a device."
+    } else if !hex(class, 6) {
+        "--class is not six hex digits."
+    } else {
+        return Ok(());
+    };
+    Err(Diagnostic::new(
+        Kind::InvalidProject,
+        Stage::Validation,
+        format!("create a project for the PCI device {pci}, class {class}"),
+        problem,
+    )
+    .expected("godspeed new driver <name> --pci 8086:3b32 --class 118000")
+    .next("On the machine, `hardware <device>` shows both numbers, as `vendor`, `device` and `class`.")
     .into())
 }
 

@@ -14,6 +14,12 @@ A Godspeed driver, created by `godspeed new driver {{name}}` against GodspeedOS 
   memory by a question of its own (`memory`), asked on every machine; the OS finds which device it is.
 - `godspeed.toml` - what kind of project this is, for the `godspeed` CLI.
 
+## Testing it here
+
+A driver runs only on a Godspeed machine. Its parts that touch no device - decoding a register, laying out a request -
+can be tested on this one: keep them in a file of their own, make a Cargo project in `tests/` that takes that file in with
+`#[path = "../src/<file>.rs"] mod <file>;`, and `godspeed test` runs it.
+
 ## What a driver package is given
 
 - **Its device's registers**, found by class. A driver written for one chip adds `hw_pci_id = "vvvv:pppp"`, vendor

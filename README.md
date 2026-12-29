@@ -15,8 +15,8 @@ The rules the CLI is built to are in [CLAUDE.md](CLAUDE.md).
 
 **Status:** the first half of the workflow works end to end - create, check, build, test (libraries),
 package, sign, publish, fetch - against the live registry, and a Godspeed machine (GodspeedOS 0.29.0 and later)
-fetches and installs what you publish. What waits on the OS is `godspeed run`, booting a machine with your
-program already on it, and so a program's `godspeed test` ([below](#what-works-and-what-cannot-yet)). Godspeed programs are written in Rust today
+fetches and installs what you publish. `godspeed run` puts a program on a machine you
+have and shows what it says. What waits on the OS is booting one in QEMU for you ([below](#what-works-and-what-cannot-yet)). Godspeed programs are written in Rust today
 ([why, and what about C, C++ or Go](#other-languages)).
 
 ## Install
@@ -120,7 +120,7 @@ Its source is [`site/`](site/), plain HTML published by `.github/workflows/pages
 | `service` | kept running by the system: started at every boot, restarted if it dies, upgraded live if its contract declares `handover` | `godspeed new service clock`: logs that it started, then waits |
 | `utility` | does one job when typed at `gsh>`, ends with a status, takes arguments and pipes (`gs::program`) | `godspeed new utility greet`: `greet Bankole` prints `hello, Bankole` |
 | `app` | has the screen and the keyboard while it runs, and gives them back when it ends (`gs::app`); the operator approves the console at install | `godspeed new app notes`: says hello until a key is pressed |
-| `driver` | drives one device, named in its contract by PCI class code (or a USB device by vendor and product, `hw_usb`), written on `gs::driver` like the OS's own drivers: its register window, its interrupt, a DMA arena the operator agrees to, a device the OS drives taken over, a USB device through its host (`bus`); **registers need GodspeedOS 0.30.0, the rest 0.31.0** | `godspeed new driver sensor`: drives QEMU's `edu` by its registers, its interrupt and DMA, and logs `5! = 120 by interrupt, 64 bytes through DMA and back intact` |
+| `driver` | drives one device, named in its contract by PCI class code (or a USB device by vendor and product, `hw_usb`), written on `gs::driver` like the OS's own drivers: its register window, its interrupt, a DMA arena the operator agrees to, a device the OS drives taken over, a USB device through its host (`bus`); **registers need GodspeedOS 0.30.0, the rest 0.31.0** | `godspeed new driver sensor --pci 8086:3b32 --class 118000`: a short driver for that chip, with tests. Without `--pci` it drives QEMU's `edu` by its registers, its interrupt and DMA, and logs `5! = 120 by interrupt, 64 bytes through DMA and back intact` |
 | `library` | reusable `no_std` Rust for the others; never installed, and its tests run on your workstation | `godspeed new library parser` |
 
 Every template is written on the public standard library, `gs`, and nothing below it. CI makes, checks and builds
@@ -155,13 +155,13 @@ every architecture in CI and explained on the [examples page](https://godspeedhq
 | `new service`, `new utility`, `new app`, `new driver`, `new library` | works (a driver against GodspeedOS 0.30.0 or later for its registers; the template, which asks for an interrupt and DMA, against v0.31.0 or later) |
 | `check` | works: the project, its toolchain pin, its stdlib release, and the contract against the OS's schema |
 | `build [--arch <isa> \| --all]` | works: one ELF per architecture for a program, an rlib for a library |
-| `test` | works for a library (on the host); refused for a program, which runs only on a Godspeed machine (see below) |
+| `test` | works for a library, and for the parts of a program that touch no device: a Cargo project in its `tests/`. The program itself runs only on a Godspeed machine |
 | `doctor` | works |
 | `completions <shell>` | works: tab completion for bash, zsh, fish, PowerShell and elvish (`godspeed completions --help` says how to load it) |
 | `self update`, `self uninstall` | work: update this CLI to the latest release, verified before it replaces anything; or remove it and what the installer added, keeping your keys |
 | `package [--arch <isa>] [--out <dir>]` | works: builds every architecture, writes a package directory, and verifies it from disk before reporting it |
 | `verify <dir>` | works, with no OS checkout: checks every file against the manifest, and says it proves integrity only |
-| `run` | refused: there is no public way yet to boot a Godspeed machine with your program on it |
+| `run [--arch <isa>] [--secs <n>]` | works for a machine whose serial console is open in GodspeedOS's `scripts/board_console.py`: packages, sends, installs, starts, and shows what the program logs. `--target qemu` is refused: nothing boots one with your program on it yet |
 | `key generate`, `key show` | work: an Ed25519 signing key, made and kept on this machine; only the public half is ever shared |
 | `sign <dir>` | works: signs a package directory (`manifest.sig`) and verifies the result; `publish` does it for you |
 | `fetch <publisher/name>[@version]` | works: downloads a release and verifies it through the registry's whole chain of trust before keeping it |
@@ -170,9 +170,25 @@ every architecture in CI and explained on the [examples page](https://godspeedhq
 | `install`, `search`, `info`, `list`, `update`, `upgrade`, `uninstall` | belong to the native package manager on a Godspeed machine, and say so (it has `upgrade`, not `update`) |
 
 A program runs on a Godspeed machine once it is installed there: publish it, then `godspeed fetch` and
-`godspeed install` at the machine's `gsh>` prompt, or `godspeed package --local` and install the `.gsp` file. What `godspeed run` would add -
-booting a machine in QEMU or on hardware with your program already on it - needs an OS interface that does not
-exist yet, so it says so rather than building the OS image for you.
+`godspeed install` at the machine's `gsh>` prompt, or `godspeed package --local` and install the `.gsp` file.
+
+### Trying a change on a machine
+
+With a machine beside you, on a serial cable or Intel AMT, one command does all of it. In a clone of GodspeedOS, open its console and leave it
+open ([how to connect](https://github.com/godspeedhq/godspeed-os/blob/main/docs/connecting.md)):
+
+    python scripts/board_console.py open --port <port>
+
+Then, in your project, as often as you like:
+
+    export GODSPEED_OS=/path/to/godspeed-os
+    godspeed run
+
+    Installed and started. What sensor says, for 5 s:
+      sensor: ready, 4096 bytes of registers, the first is 0x0000b820
+
+It needs no network on the machine. The machine must trust your key first: the first `run` prints the line to type there. It installs with
+`yes`, which grants what the contract asks for, but for the right to type: that is asked on the machine.
 
 ## A project
 

@@ -1,0 +1,14 @@
+# What the Godspeed Driver Conformance Suite (godspeed-gdcs) reads to test this driver. Not needed to build it.
+format = 1
+
+[target]
+os = "{{os}}"
+
+# QEMU's name for the device, where it has one: devices = ["edu"]. Without one this driver is tested on a real machine.
+# [qemu]
+# devices = []
+
+[[behaviour]]
+id = "ready"
+expect = "{{name}}: ready"
+within-secs = 30

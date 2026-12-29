@@ -1,0 +1,11 @@
+# The tests of what needs no machine. `godspeed test` runs them here; the driver itself runs only on GodspeedOS.
+[package]
+name = "{{name}}-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "lib.rs"
+
+[workspace]
