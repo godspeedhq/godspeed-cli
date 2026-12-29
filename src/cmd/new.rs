@@ -196,6 +196,18 @@ const CHIP: &[File] = &[
     },
 ];
 
+/// What a network card's driver (class 02) has instead of the same files of [`CHIP`]: it answers for the machine's network.
+const NETWORK: &[File] = &[
+    File {
+        path: "contracts/{{name}}.toml",
+        body: include_str!("../../templates/network/contracts/contract.toml"),
+    },
+    File {
+        path: "src/main.rs",
+        body: include_str!("../../templates/network/src/main.rs"),
+    },
+];
+
 const LIBRARY: &[File] = &[
     File {
         path: "godspeed.toml",
@@ -319,7 +331,8 @@ pub fn run(
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| Diagnostic::io("create the project", parent, &e))?;
         }
-        let mut body = fill(f.body);
+        let network = NETWORK.iter().find(|n| class.starts_with("02") && n.path == f.path);
+        let mut body = fill(network.unwrap_or(f).body);
         if let Some(p) = publisher.filter(|_| f.path == "godspeed.toml") {
             body = body.replace(PUBLISHER_PLACEHOLDER, &format!("publisher = \"{p}\""));
         }

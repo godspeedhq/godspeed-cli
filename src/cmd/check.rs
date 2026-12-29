@@ -176,21 +176,23 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
         );
     }
 
-    // `machine_facts` says that the driver answers `about machine`. Without `ipc_receive` it cannot be asked, and
-    // GodspeedOS then shows `N/A` for what it knows, with nothing to say why.
+    // `machine_facts` says that the driver answers `about machine`, and `net_frames` that it answers for a network card.
+    // Without `ipc_receive` it cannot be asked, and the machine then has no such facts, or no network, with nothing to say why.
     let asked = contract.get("capabilities");
-    let tells = asked
-        .and_then(|c| c.get("machine_facts"))
-        .and_then(|h| h.as_bool())
-        .unwrap_or(false);
+    let tells = ["machine_facts", "net_frames"].into_iter().find(|key| {
+        asked
+            .and_then(|c| c.get(key))
+            .and_then(|h| h.as_bool())
+            .unwrap_or(false)
+    });
     let receives = asked
         .and_then(|c| c.get("ipc_receive"))
         .and_then(|r| r.as_array())
         .is_some_and(|r| !r.is_empty());
-    if tells && !receives {
+    if let Some(key) = tells.filter(|_| !receives) {
         problems.push(
             problem(format!(
-                "The contract {} declares `machine_facts`, and has no `ipc_receive`: nothing could ask it.",
+                "The contract {} declares `{key}`, and has no `ipc_receive`: nothing could ask it.",
                 rel.display(),
             ))
             .next(format!(

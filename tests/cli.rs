@@ -326,17 +326,27 @@ fn a_driver_that_tells_about_the_machine_can_be_asked() {
     let os = fixture_os();
     assert_eq!(code(&godspeed(&dir, Some(&os), &["new", "driver", "mfacts"])), 0);
     let p = dir.join("mfacts");
-    for (receives, allowed) in [("", false), ("ipc_receive = [\"mfacts\"]\n", true)] {
+    let receive = "ipc_receive = [\"mfacts\"]\n";
+    for (key, receives, allowed) in [
+        ("machine_facts", "", false),
+        ("machine_facts", receive, true),
+        ("net_frames", "", false),
+        ("net_frames", receive, true),
+    ] {
         std::fs::write(
             p.join("contracts").join("mfacts.toml"),
             format!(
                 "name = \"mfacts\"\nversion = \"0.1.0\"\n\n[resources.memory]\nrequest = \"16MiB\"\nlimit = \"16MiB\"\n\n\
-                 [capabilities]\nlog_write = true\nmachine_facts = true\nhw_device = \"embedded_controller\"\n{receives}"
+                 [capabilities]\nlog_write = true\n{key} = true\nhw_device = \"embedded_controller\"\n{receives}"
             ),
         )
         .unwrap();
         let said = stderr(&godspeed(&p, Some(&os), &["check"]));
-        assert_eq!(!said.contains("nothing could ask it"), allowed, "{receives}: {said}");
+        assert_eq!(
+            !said.contains("nothing could ask it"),
+            allowed,
+            "{key} {receives}: {said}"
+        );
     }
 }
 
@@ -562,6 +572,13 @@ fn a_driver_for_a_named_chip() {
     ] {
         assert!(!std::fs::read_to_string(p.join(f)).unwrap().contains("{{"), "{f}");
     }
+    // A network card's (class 02) answers for the machine's network, and any other does not.
+    assert_eq!(code(&new("driver", "card", "8086:10ea", "020000")), 0);
+    let of = |name: &str, file: &str| std::fs::read_to_string(dir.join(name).join(file)).unwrap();
+    assert!(
+        of("card", "contracts/card.toml").contains("net_frames") && of("card", "src/main.rs").contains("net::serve")
+    );
+    assert!(!of("chip", "src/main.rs").contains("net::serve") && !of("card", "src/main.rs").contains("{{"));
     let bad = [
         ("driver", "8086", "118000"),
         ("driver", "8086:3b32", "1180"),
