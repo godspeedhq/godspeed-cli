@@ -103,7 +103,7 @@ pub fn run(platform: &Platform, project: &Project, arches: &[&'static Arch]) -> 
     eprintln!("Fetching dependencies...");
     let fetched = cargo(platform, &project.root)
         .arg("fetch")
-        .args(super::stdlib_patch(platform))
+        .args(super::stdlib_patch(platform, project))
         .status();
     match fetched {
         Ok(s) if s.success() => {}
@@ -144,7 +144,7 @@ pub fn run(platform: &Platform, project: &Project, arches: &[&'static Arch]) -> 
         let status = cargo(platform, &project.root)
             .args(["build", "--release", "--target", arch.triple, "--config"])
             .arg(format!("target.{}.rustflags={}", arch.triple, flags_toml))
-            .args(super::stdlib_patch(platform))
+            .args(super::stdlib_patch(platform, project))
             .status();
         match status {
             Ok(s) if s.success() => {}

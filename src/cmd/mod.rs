@@ -14,6 +14,7 @@ pub mod verify;
 
 use crate::diag::{Diagnostic, Kind, Stage};
 use crate::platform::{Platform, Source, OS_GIT_URL};
+use crate::project::Project;
 use std::path::Path;
 use std::process::Command;
 
@@ -34,16 +35,30 @@ pub fn cargo(platform: &Platform, dir: &Path) -> Command {
 /// developed against before that release exists. A cached kit has no stdlib of its own, so the tag is used as
 /// written. Put AFTER the subcommand, beside any other `--config`: given before the subcommand, it was replaced
 /// by the rustflags `--config` that `build` gives after it, and the build silently used the tag.
-pub fn stdlib_patch(platform: &Platform) -> Vec<String> {
+///
+/// The OS's shared libraries the project names (`godspeed-usb`), and its SDK, are taken from the checkout too. Each depends on the
+/// standard library beside it, so one left at its tag would bring a SECOND standard library into the build.
+pub fn stdlib_patch(platform: &Platform, project: &Project) -> Vec<String> {
     if !patches_stdlib(platform) {
         return Vec::new();
     }
-    let stdlib = platform.root.join("stdlib").join("rust");
-    let path = toml::Value::String(stdlib.to_string_lossy().replace('\\', "/"));
-    vec![
-        "--config".into(),
-        format!("patch.\"{OS_GIT_URL}\".godspeed.path={path}"),
-    ]
+    let mut args = Vec::new();
+    let mut patch = |name: &str, dir: std::path::PathBuf| {
+        let path = toml::Value::String(dir.to_string_lossy().replace('\\', "/"));
+        args.push("--config".to_string());
+        args.push(format!("patch.\"{OS_GIT_URL}\".{name}.path={path}"));
+    };
+    patch("godspeed", platform.root.join("stdlib").join("rust"));
+    for (name, _) in project.os_libraries() {
+        let dir = match name {
+            "godspeed-sdk" => platform.root.join("sdk").join("rust"),
+            _ => platform.root.join("lib").join(name.trim_start_matches("godspeed-")),
+        };
+        if dir.join("Cargo.toml").exists() {
+            patch(name, dir);
+        }
+    }
+    args
 }
 
 /// Does a build against `platform` use the checkout's own stdlib (`stdlib_patch`), whatever release the

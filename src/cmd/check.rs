@@ -93,6 +93,20 @@ fn check_stdlib(platform: &Platform, project: &Project, problems: &mut Vec<Diagn
             )),
         ),
     }
+    // Every library taken from the OS's repository must be from the SAME release: each brings the standard library
+    // beside it, and two of those in one program do not fit together. Cargo's own error names a type, not the cause.
+    let tag = |d: &toml::Value| d.get("tag").and_then(|t| t.as_str()).map(str::to_string);
+    for (name, lib) in project.os_libraries() {
+        if tag(lib) != tag(dep) {
+            problems.push(
+                problem(format!(
+                    "`{name}` and `godspeed` in Cargo.toml are from different GodspeedOS releases."
+                ))
+                .expected(format!("the same `tag` on both, tag = \"{}\"", platform.tag()))
+                .next("Give every dependency on the GodspeedOS repository the same tag."),
+            );
+        }
+    }
 }
 
 /// Is `tag` (`vX.Y.Z`) a release at or before `version` (`X.Y.Z`)?
@@ -186,19 +200,27 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
     }
 
     // `console_push` (typing into the shell's input, as a keyboard does) is the SYSTEM's too: keystrokes are
-    // commands, so a holder is inside the shell's trust perimeter (GodspeedOS CLAUDE.md 6.4, SEC-2), and only the
-    // OS's own USB hosts hold it. No package is given it - GodspeedOS refuses one that asks, at `godspeed verify`, at
-    // install and at every start (`services/godspeed-pm/src/check.rs`, 2026-12-06). It is not needed to print.
+    // commands, so a holder is inside the shell's trust perimeter (GodspeedOS CLAUDE.md 6.4, SEC-2). The OS's own USB
+    // hosts hold it, and one kind of package may: the driver of a PC's built-in keyboard, which the operator is asked
+    // about by itself at install (CLAUDE.md 14.1, 2026-12-29). GodspeedOS refuses any other package that asks, at
+    // `godspeed verify`, at install and at every start (`services/godspeed-pm/src/check.rs`). It is not needed to print.
     let console_push = contract
         .get("capabilities")
         .and_then(|c| c.get("console_push"))
         .and_then(|h| h.as_bool())
         .unwrap_or(false);
-    if console_push {
+    let drives_keyboard = project.kind == crate::project::ProjectKind::Driver
+        && contract
+            .get("capabilities")
+            .and_then(|c| c.get("hw_device"))
+            .and_then(|k| k.as_str())
+            == Some("keyboard_controller");
+    if console_push && !drives_keyboard {
         problems.push(
             problem(format!(
-                "The contract {} asks for `console_push`, typing into the shell's input as a keyboard does: that is \
-                 the system's USB hosts' alone, and GodspeedOS refuses a package that asks for it.",
+                "The contract {} asks for `console_push`, typing into the shell's input as a keyboard does: only \
+                 the driver of a PC's built-in keyboard (`hw_device = \"keyboard_controller\"`) may ask, and \
+                 GodspeedOS refuses any other package that does.",
                 rel.display(),
             ))
             .next(

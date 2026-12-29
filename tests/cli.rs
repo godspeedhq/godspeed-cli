@@ -278,9 +278,9 @@ fn no_package_may_ask_for_pci_cfg() {
 }
 
 #[test]
-fn no_package_may_ask_for_console_push() {
-    // Typing into the shell's input is the system's USB hosts' alone; GodspeedOS refuses a package that asks for it
-    // at install. `check` says so first, for every kind, before anything is built.
+fn only_a_keyboard_controllers_driver_may_ask_for_console_push() {
+    // Typing into the shell's input is for the system's USB hosts and the driver of a PC's built-in keyboard; GodspeedOS
+    // refuses any other package that asks, at install. `check` says so first, for every kind, before anything is built.
     let dir = scratch("console_push_kinds");
     let os = fixture_os();
     for kind in ["driver", "service"] {
@@ -318,6 +318,54 @@ console_push = true",
             stderr(&o)
         );
     }
+}
+
+#[test]
+fn a_keyboard_controllers_driver_may_ask_for_console_push() {
+    let dir = scratch("console_push_keyboard");
+    let os = fixture_os();
+    let contract = |name: &str| {
+        format!(
+            "name = \"{name}\"\nversion = \"0.1.0\"\n\n[resources.memory]\nrequest = \"16MiB\"\nlimit = \"16MiB\"\n\n\
+             [capabilities]\nlog_write = true\nhw_device = \"keyboard_controller\"\nconsole_push = true\n"
+        )
+    };
+    // The device alone is not enough: a service that names it is not a driver.
+    for (kind, allowed) in [("driver", true), ("service", false)] {
+        let name = format!("kbd{kind}");
+        assert_eq!(code(&godspeed(&dir, Some(&os), &["new", kind, &name])), 0);
+        let p = dir.join(&name);
+        std::fs::write(p.join("contracts").join(format!("{name}.toml")), contract(&name)).unwrap();
+        let said = stderr(&godspeed(&p, Some(&os), &["check"]));
+        assert_eq!(!said.contains("console_push"), allowed, "{kind}: {said}");
+    }
+}
+
+#[test]
+fn an_os_library_is_from_the_same_release_as_the_stdlib() {
+    let dir = scratch("os_library_tag");
+    let os = fixture_os();
+    assert_eq!(code(&godspeed(&dir, Some(&os), &["new", "driver", "libtag"])), 0);
+    let p = dir.join("libtag");
+    let cargo = std::fs::read_to_string(p.join("Cargo.toml")).unwrap();
+    let line = cargo
+        .lines()
+        .find(|l| l.starts_with("godspeed = "))
+        .unwrap()
+        .to_string();
+    let with = |lib: &str| cargo.replace(&line, &format!("{line}\n{lib}"));
+    let same = line.replacen("godspeed", "godspeed-usb", 1);
+    std::fs::write(p.join("Cargo.toml"), with(&same)).unwrap();
+    assert!(!stderr(&godspeed(&p, Some(&os), &["check"])).contains("different GodspeedOS releases"));
+    let tag = line
+        .split("tag = ")
+        .nth(1)
+        .unwrap()
+        .trim_end_matches([' ', '}'])
+        .to_string();
+    std::fs::write(p.join("Cargo.toml"), with(&same.replace(&tag, "\"v0.1.0\""))).unwrap();
+    let said = stderr(&godspeed(&p, Some(&os), &["check"]));
+    assert!(said.contains("`godspeed-usb` and `godspeed`"), "{said}");
 }
 
 #[test]

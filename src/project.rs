@@ -222,6 +222,21 @@ impl Project {
         self.cargo.get("dependencies")?.get("godspeed")
     }
 
+    /// The OS's shared libraries this project uses: `godspeed-usb`, `godspeed-wifi` and their like, which live in the
+    /// OS's repository beside the standard library and are taken from it the same way.
+    pub fn os_libraries(&self) -> Vec<(&str, &toml::Value)> {
+        let Some(deps) = self.cargo.get("dependencies").and_then(|d| d.as_table()) else {
+            return Vec::new();
+        };
+        deps.iter()
+            .filter(|(name, dep)| {
+                name.starts_with("godspeed-")
+                    && dep.get("git").and_then(|g| g.as_str()) == Some(crate::platform::OS_GIT_URL)
+            })
+            .map(|(name, dep)| (name.as_str(), dep))
+            .collect()
+    }
+
     /// The toolchain channel the project pins, if it has a `rust-toolchain.toml`.
     pub fn toolchain(&self) -> Option<String> {
         let text = std::fs::read_to_string(self.root.join("rust-toolchain.toml")).ok()?;
