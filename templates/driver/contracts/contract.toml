@@ -16,6 +16,9 @@ log_write = true      # write lines to the kernel log
 # claims. Naming a class a GodspeedOS driver does handle is allowed: installing this one stops that driver for
 # the device, and uninstalling it starts that driver again.
 hw_pci_class = "00ff00"
+# A driver written for ONE chip names it too, by vendor and device ID, and is never given another of the class
+# (GodspeedOS v0.35.0 or later):
+# hw_pci_id  = "10ec:8139"
 hw_pci_bar   = 0      # its registers are in BAR 0
 hw_pci_irq   = true   # its interrupt: the OS picks the vector and programs the device; you never name one
 # A DMA arena: memory the device reads and writes by itself, as a size (at most 2MiB). The operator is asked

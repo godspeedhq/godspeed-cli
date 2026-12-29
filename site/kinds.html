@@ -161,6 +161,9 @@ match irq.wait(&amp;ctx, Budget::ms(1000)) {      // bounded by time, never by a
       the part the compatibility promise covers; a driver may also call the SDK (<code>godspeed_sdk</code>), which
       refuses nothing and grants nothing, but may change between releases. A gap in <code>gs::driver</code> is
       closed there when a real driver needs it.</li>
+      <li><strong>One exact chip.</strong> A class is a kind of device, so a driver written for one chip adds
+      <code>hw_pci_id = "10ec:8139"</code>, vendor and device, beside the class. It is started on that chip or not at
+      all, never on another of the class. It needs GodspeedOS v0.35.0 or later.</li>
       <li><strong>A device GodspeedOS already drives</strong> is taken over: installing the package stops the OS's
       driver for that device, and uninstalling it starts that driver again.</li>
       <li><strong>A USB device</strong> has no registers of its own, so its driver names it by
@@ -174,6 +177,10 @@ match irq.wait(&amp;ctx, Budget::ms(1000)) {      // bounded by time, never by a
       logs <code>device id 0x010000ed, alive true, 5! = 120 by interrupt, 64 bytes through DMA and back intact</code>.</li>
       <li><strong>The interrupt, the arena, a device taken over and a USB device need GodspeedOS v0.31.0 or
       later.</strong> On v0.30.0 a driver package is given its registers only.</li>
+      <li><strong>Driving a real device</strong>, from the Linux, BSD or u-boot driver that already drives it: the
+      method, what the contract does and does not do for you, and every driver in GodspeedOS as a worked example
+      are in <a href="https://godspeedhq.github.io/godspeed-os/design/driver-porting.html">Porting a driver</a>,
+      in the GodspeedOS book. This page does not repeat it, so the two cannot disagree.</li>
     </ul>
   </section>
 
