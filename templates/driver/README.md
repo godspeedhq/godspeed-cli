@@ -16,7 +16,8 @@ A Godspeed driver, created by `godspeed new driver {{name}}` against GodspeedOS 
 
 ## What a driver package is given
 
-- **Its device's registers**, found by class.
+- **Its device's registers**, found by class. A driver written for one chip adds `hw_pci_id = "vvvv:pppp"`, vendor
+  and device: it is then started on that chip or not at all, never on another of the class.
 - **Its interrupt**, when the contract asks: the OS chooses the vector and programs the device with it.
 - **A DMA arena**, when the contract asks and the operator agrees: memory the device reads and writes by itself,
   at most 2 MiB. Where no IOMMU confines the device - every Raspberry Pi and the VisionFive, an Intel PC, and any
@@ -38,7 +39,8 @@ A Godspeed driver, created by `godspeed new driver {{name}}` against GodspeedOS 
   only; `ehci` on the T630's back sockets, which sends no notice, so call `bulk_in` again rather than waiting to
   be told.
 
-The interrupt, the arena, a device taken over and a USB device need GodspeedOS v0.31.0 or later.
+The interrupt, the arena, a device taken over and a USB device need GodspeedOS v0.31.0 or later, and `hw_pci_id`
+v0.35.0 or later.
 
 ## `gs::driver`, and the SDK
 
