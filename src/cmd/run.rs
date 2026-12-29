@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 
 /// The one question that `yes` on the install line leaves to the operator: may it type?
 const ASKED: &str = "Let it type?";
+/// Where the package is put on the machine, until it is installed.
+const THERE: &str = "/users/default/godspeed-run.gsp";
 const HEADLINE: &str = "run the program on the machine";
 
 fn refuse(why: impl Into<String>, next: impl Into<String>) -> Vec<Diagnostic> {
@@ -46,16 +48,21 @@ pub fn run(platform: &Platform, project: &Project, arch: Option<&str>, secs: u64
     let arches = crate::cmd::build::select(platform, Some(arch.unwrap_or("x86_64")), false)?;
     let dir = package::run(platform, project, &arches, None)?;
     crate::cmd::sign::sign_dir(&dir, &signing::load()?)?;
-    let file = package::write_gsp(&dir, &dir)?;
+    // Beside the package's folder, not in it: a folder with anything else in it is not replaced the next time.
+    let file = package::write_gsp(&dir, dir.parent().unwrap_or(&dir))?;
     let leaf = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
 
     eprintln!("Sending {leaf}...");
-    console.show(&["put".as_ref(), file.as_os_str()])?;
+    // One name for them all, taken away afterwards: a file for each version tried would fill the machine's folder, and the machine
+    // refuses to write over the last one. A run that was stopped may have left one.
+    let tidy = || console.ask(&["send", &format!("delete {THERE}"), "--until", "gsh>", "--timeout", "10"]);
+    tidy()?;
+    console.show(&["put".as_ref(), file.as_os_str(), "--to".as_ref(), THERE.as_ref()])?;
     eprintln!("Installing...");
     let from = log.as_deref().map(start).unwrap_or(0);
     let said = console.ask(&[
         "send",
-        &format!("godspeed install {leaf} yes"),
+        &format!("godspeed install {THERE} yes"),
         "--until",
         "gsh>",
         "--until",
@@ -71,6 +78,7 @@ pub fn run(platform: &Platform, project: &Project, arch: Option<&str>, secs: u64
             "Answer it in the console window. The program is started then.",
         ));
     }
+    tidy()?;
     if !said.contains("(installed)") {
         print!("{said}");
         return Err(refuse(
