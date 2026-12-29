@@ -176,6 +176,30 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
         );
     }
 
+    // `machine_facts` says that the driver answers `about machine`. Without `ipc_receive` it cannot be asked, and
+    // GodspeedOS then shows `N/A` for what it knows, with nothing to say why.
+    let asked = contract.get("capabilities");
+    let tells = asked
+        .and_then(|c| c.get("machine_facts"))
+        .and_then(|h| h.as_bool())
+        .unwrap_or(false);
+    let receives = asked
+        .and_then(|c| c.get("ipc_receive"))
+        .and_then(|r| r.as_array())
+        .is_some_and(|r| !r.is_empty());
+    if tells && !receives {
+        problems.push(
+            problem(format!(
+                "The contract {} declares `machine_facts`, and has no `ipc_receive`: nothing could ask it.",
+                rel.display(),
+            ))
+            .next(format!(
+                "Add ipc_receive = [\"{}\"] to [capabilities].",
+                contract.get("name").and_then(|n| n.as_str()).unwrap_or("<its name>"),
+            )),
+        );
+    }
+
     // `pci_cfg` (reading ANY PCI device's configuration) is the SYSTEM's: bus discovery is its job, and a driver is
     // told where its own device is. No package is given it - GodspeedOS refuses one that asks, at `godspeed verify`,
     // at install and at every start (`services/godspeed-pm/src/check.rs`, 2026-12-04). The schema allows the key

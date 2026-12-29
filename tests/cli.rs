@@ -321,6 +321,26 @@ console_push = true",
 }
 
 #[test]
+fn a_driver_that_tells_about_the_machine_can_be_asked() {
+    let dir = scratch("machine_facts");
+    let os = fixture_os();
+    assert_eq!(code(&godspeed(&dir, Some(&os), &["new", "driver", "mfacts"])), 0);
+    let p = dir.join("mfacts");
+    for (receives, allowed) in [("", false), ("ipc_receive = [\"mfacts\"]\n", true)] {
+        std::fs::write(
+            p.join("contracts").join("mfacts.toml"),
+            format!(
+                "name = \"mfacts\"\nversion = \"0.1.0\"\n\n[resources.memory]\nrequest = \"16MiB\"\nlimit = \"16MiB\"\n\n\
+                 [capabilities]\nlog_write = true\nmachine_facts = true\nhw_device = \"embedded_controller\"\n{receives}"
+            ),
+        )
+        .unwrap();
+        let said = stderr(&godspeed(&p, Some(&os), &["check"]));
+        assert_eq!(!said.contains("nothing could ask it"), allowed, "{receives}: {said}");
+    }
+}
+
+#[test]
 fn a_keyboard_controllers_driver_may_ask_for_console_push() {
     let dir = scratch("console_push_keyboard");
     let os = fixture_os();

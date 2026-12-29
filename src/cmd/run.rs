@@ -179,7 +179,7 @@ impl Console {
         if !ok {
             return Err(refuse(
                 "The file was not sent.",
-                "The machine must be at its `gsh>` prompt.",
+                "The line above says why. If the machine is at its `gsh>` prompt, run this again.",
             ));
         }
         Ok(())
