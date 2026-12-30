@@ -1,0 +1,13 @@
+# The driver's contract: what it REQUESTS. It grants nothing: the operator approves the device at `godspeed install`.
+# Format: contracts/schema/service.schema.json in GodspeedOS. `godspeed check` validates against it.
+name    = "{{name}}"
+version = "0.1.0"
+
+[resources.memory]
+request = "8MiB"
+limit   = "8MiB"
+
+[capabilities]
+log_write   = true           # write lines to the kernel log
+ipc_receive = ["{{name}}"]   # be asked by other programs. Without it `gs::ipc::recv` ends the driver
+hw_usb      = "{{usb}}"    # the device, by vendor and product. It has no registers, interrupt or memory of its own

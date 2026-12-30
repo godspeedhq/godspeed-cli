@@ -63,6 +63,9 @@ enum Command {
         /// The chip's PCI class: six hex digits, as in 118000
         #[arg(long, value_name = "CLASS", requires = "pci")]
         class: Option<String>,
+        /// A driver for this USB device: its vendor and product, as in 0403:6001
+        #[arg(long, value_name = "VENDOR:PRODUCT", conflicts_with = "pci")]
+        usb: Option<String>,
         /// The GodspeedOS release to build against (default: the latest)
         #[arg(long, value_name = "VERSION")]
         os_release: Option<String>,
@@ -316,6 +319,7 @@ fn dispatch(cli: Cli) -> diag::Result<()> {
             publisher,
             pci,
             class,
+            usb,
             os_release,
         } => {
             let want = os_release.as_deref().map_or(Want::Latest, Want::Release);
@@ -327,6 +331,7 @@ fn dispatch(cli: Cli) -> diag::Result<()> {
                 dir.as_deref(),
                 publisher.as_deref(),
                 pci.as_deref().zip(class.as_deref()),
+                usb.as_deref(),
             )?;
             println!(
                 "Created {kind} {name} in {} (GodspeedOS {})",

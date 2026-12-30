@@ -599,6 +599,34 @@ fn a_driver_for_a_named_chip() {
     );
 }
 
+/// `--usb` writes a driver for that USB device, tests and all, with nothing left of a PCI one's.
+#[test]
+fn a_driver_for_a_usb_device() {
+    let dir = scratch("usb");
+    let os = fixture_os();
+    let new = |kind: &str, name: &str, usb: &str| godspeed(&dir, Some(&os), &["new", kind, name, "--usb", usb]);
+    let o = new("driver", "dongle", "0A5C:217F");
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let of = |file: &str| std::fs::read_to_string(dir.join("dongle").join(file)).unwrap();
+    assert!(of("contracts/dongle.toml").contains("hw_usb      = \"0a5c:217f\""));
+    for f in [
+        "contracts/dongle.toml",
+        "src/main.rs",
+        "src/device.rs",
+        "tests/lib.rs",
+        "tests/Cargo.toml",
+        "README.md",
+        "gdcs.toml",
+    ] {
+        assert!(!of(f).contains("{{") && !of(f).contains("chip"), "{f}");
+    }
+    assert!(!dir.join("dongle/src/chip.rs").exists());
+    for (kind, usb) in [("driver", "0a5c"), ("driver", "0a5c:217g"), ("service", "0a5c:217f")] {
+        assert_eq!(code(&new(kind, "bad", usb)), 10, "{kind} {usb}");
+        assert!(!dir.join("bad").exists());
+    }
+}
+
 /// What needs no device is tested on the workstation: a Cargo project in the program's `tests/`.
 #[test]
 fn a_programs_own_tests_run_here() {

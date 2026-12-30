@@ -40,10 +40,10 @@ can be tested on this one: keep them in a file of their own, make a Cargo projec
   `gs::driver::bus::UsbDevice`: who it is and where (`info`, `place`), control transfers (`control_in`,
   `control_out`, and `control_out_once` for a write that must not reach it twice), bulk OUT and bulk IN, and
   `replug` for a device that stopped answering (`xhci` and `ehci` refuse it). It is started while the device is
-  attached. Its host binds one vendor-specific device (first interface class 0xFF) that is not a keyboard or a
-  mouse, one per host: `xhci` on the PCs, the Pi 4 and the VisionFive; `dwc2` on the Pi 2, high-speed devices
-  only; `ehci` on the T630's back sockets, which sends no notice, so call `bulk_in` again rather than waiting to
-  be told.
+  attached. Which devices a host binds: `xhci` (the PCs, the Pi 4, the VisionFive) and `dwc2` (the Pi 2, high-speed
+  devices only) one vendor-specific device each (first interface class 0xFF); `ehci` (a PC's USB 2.0 sockets) up to
+  eight, of any class but a hub, a keyboard or mouse, and a disk. `ehci` also has `interrupt_in`, for a device that
+  reports events, and sends no notice, so call `bulk_in` and `interrupt_in` again rather than waiting to be told.
 
 The interrupt, the arena, a device taken over and a USB device need GodspeedOS v0.31.0 or later, and `hw_pci_id`
 v0.35.0 or later.

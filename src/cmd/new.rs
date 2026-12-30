@@ -196,6 +196,30 @@ const CHIP: &[File] = &[
     },
 ];
 
+/// What a USB device's driver (`--usb`) has instead of the same files of [`CHIP`], and beside them.
+const USB: &[File] = &[
+    File {
+        path: "contracts/{{name}}.toml",
+        body: include_str!("../../templates/usb/contracts/contract.toml"),
+    },
+    File {
+        path: "src/main.rs",
+        body: include_str!("../../templates/usb/src/main.rs"),
+    },
+    File {
+        path: "src/device.rs",
+        body: include_str!("../../templates/usb/src/device.rs"),
+    },
+    File {
+        path: "tests/lib.rs",
+        body: include_str!("../../templates/usb/tests/lib.rs"),
+    },
+    File {
+        path: "README.md",
+        body: include_str!("../../templates/usb/README.md"),
+    },
+];
+
 /// What a network card's driver (class 02) has instead of the same files of [`CHIP`]: it answers for the machine's network.
 const NETWORK: &[File] = &[
     File {
@@ -248,6 +272,7 @@ pub fn run(
     dir: Option<&Path>,
     publisher: Option<&str>,
     chip: Option<(&str, &str)>,
+    usb: Option<&str>,
 ) -> Result<PathBuf> {
     let kind = match kind {
         "service" => ProjectKind::Service,
@@ -282,6 +307,9 @@ pub fn run(
     if let Some((pci, class)) = chip {
         check_chip(kind, pci, class)?;
     }
+    if let Some(usb) = usb {
+        check_usb(kind, usb)?;
+    }
     if let Some(p) = publisher {
         check_publisher(kind, p)?;
     }
@@ -302,7 +330,7 @@ pub fn run(
         ProjectKind::Service => SERVICE,
         ProjectKind::Utility => UTILITY,
         ProjectKind::App => APP,
-        ProjectKind::Driver if chip.is_some() => CHIP,
+        ProjectKind::Driver if chip.is_some() || usb.is_some() => CHIP,
         ProjectKind::Driver => DRIVER,
         ProjectKind::Library => LIBRARY,
     };
@@ -314,10 +342,12 @@ pub fn run(
         .join(", ");
     let (pci, class) = chip.unwrap_or_default();
     let (pci, class) = (pci.to_lowercase(), class.to_lowercase());
+    let usb = usb.unwrap_or_default().to_lowercase();
     let fill = |s: &str| {
         s.replace("{{name}}", name)
             .replace("{{pci}}", &pci)
             .replace("{{class}}", &class)
+            .replace("{{usb}}", &usb)
             .replace("{{tag}}", &platform.tag())
             .replace("{{os}}", &platform.version)
             .replace("{{git}}", OS_GIT_URL)
@@ -326,13 +356,22 @@ pub fn run(
             .replace("{{entry}}", &platform.entry)
     };
 
-    for f in files {
+    // A USB driver has `src/device.rs` where a PCI chip's has `src/chip.rs`; the rest of its own files take a place in [`CHIP`].
+    let usb_only = USB
+        .iter()
+        .filter(|u| !usb.is_empty() && !CHIP.iter().any(|c| c.path == u.path));
+    for f in files
+        .iter()
+        .filter(|f| usb.is_empty() || f.path != "src/chip.rs")
+        .chain(usb_only)
+    {
         let path = root.join(fill(f.path));
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|e| Diagnostic::io("create the project", parent, &e))?;
         }
         let network = NETWORK.iter().find(|n| class.starts_with("02") && n.path == f.path);
-        let mut body = fill(network.unwrap_or(f).body);
+        let bus = USB.iter().find(|u| !usb.is_empty() && u.path == f.path);
+        let mut body = fill(network.or(bus).unwrap_or(f).body);
         if let Some(p) = publisher.filter(|_| f.path == "godspeed.toml") {
             body = body.replace(PUBLISHER_PLACEHOLDER, &format!("publisher = \"{p}\""));
         }
@@ -369,9 +408,32 @@ fn check_publisher(kind: ProjectKind, publisher: &str) -> Result<()> {
     .into())
 }
 
+fn hex(s: &str, n: usize) -> bool {
+    s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// `--usb`, as the contract writes it.
+fn check_usb(kind: ProjectKind, usb: &str) -> Result<()> {
+    let problem = if kind != ProjectKind::Driver {
+        "Only a driver is given a device."
+    } else if !usb.split_once(':').is_some_and(|(v, p)| hex(v, 4) && hex(p, 4)) {
+        "--usb is not a vendor and a product."
+    } else {
+        return Ok(());
+    };
+    Err(Diagnostic::new(
+        Kind::InvalidProject,
+        Stage::Validation,
+        format!("create a project for the USB device {usb}"),
+        problem,
+    )
+    .expected("godspeed new driver <name> --usb 0403:6001")
+    .next("On the machine, `hardware usb` shows every device's.")
+    .into())
+}
+
 /// `--pci` and `--class`, as the contract writes them.
 fn check_chip(kind: ProjectKind, pci: &str, class: &str) -> Result<()> {
-    let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
     let problem = if kind != ProjectKind::Driver {
         "Only a driver is given a device."
     } else if !pci.split_once(':').is_some_and(|(v, d)| hex(v, 4) && hex(d, 4)) {
