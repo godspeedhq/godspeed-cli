@@ -43,7 +43,7 @@ can be tested on this one: keep them in a file of their own, make a Cargo projec
   attached. Which devices a host binds: `xhci` (the PCs, the Pi 4, the VisionFive) and `dwc2` (the Pi 2, high-speed
   devices only) one vendor-specific device each (first interface class 0xFF); `ehci` (a PC's USB 2.0 sockets) up to
   eight, of any class but a hub, a keyboard or mouse, and a disk. `ehci` also has `interrupt_in`, for a device that
-  reports events, and sends no notice, so call `bulk_in` and `interrupt_in` again rather than waiting to be told.
+  reports events, answers a `control_in` of up to 3584 bytes where the others stop at 256 (after GodspeedOS v0.35.0), and sends no notice, so call `bulk_in` and `interrupt_in` again rather than waiting to be told.
 
 The interrupt, the arena, a device taken over and a USB device need GodspeedOS v0.31.0 or later, and `hw_pci_id`
 v0.35.0 or later.
