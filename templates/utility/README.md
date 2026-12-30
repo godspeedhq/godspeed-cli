@@ -24,4 +24,5 @@ Package and publish it (`godspeed package`, `godspeed publish`), then on a Godsp
     godspeed install <publisher>/{{name}}
     {{name}} Bankole               # prints "hello, Bankole"; `{{name}} Bankole | count` pipes it
 
-The shell says the status it ended with when it is not 0.
+The shell says the status it ended with when it is not 0. Output is shown when the utility has ended: one that works for
+more than a moment says so with `gs::program::progress` (needs a GodspeedOS after 0.35.0), and `q` ends it.
