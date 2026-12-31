@@ -176,7 +176,7 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
         );
     }
 
-    // `machine_facts` says that the driver answers `about machine`, and `net_frames` that it answers for a network card.
+    // `machine_facts` says that the driver answers `hardware status`, and `net_frames` that it answers for a network card.
     // Without `ipc_receive` it cannot be asked, and the machine then has no such facts, or no network, with nothing to say why.
     let asked = contract.get("capabilities");
     let tells = ["machine_facts", "net_frames"].into_iter().find(|key| {

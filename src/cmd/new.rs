@@ -249,6 +249,7 @@ const NO_BUS: &[(&str, bool)] = &[
     ("keyboard_controller", true),
     ("embedded_controller", true),
     ("security_chip", false),
+    ("key_memory", true),
 ];
 
 /// What a network card's driver (class 02) has instead of the same files of [`CHIP`]: it answers for the machine's network.
