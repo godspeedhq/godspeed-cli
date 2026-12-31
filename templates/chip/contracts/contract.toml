@@ -9,7 +9,7 @@ limit   = "8MiB"
 
 [capabilities]
 log_write    = true           # write lines to the kernel log
-ipc_receive  = ["{{name}}"]   # be asked by other programs. Without it `gs::ipc::recv` ends the driver
+ipc_receive  = ["{{name}}"]   # be asked by other programs, and be answered by them. Without it `gs::ipc::recv` ends the driver
 hw_pci_class = "{{class}}"       # the device's class on the PCI bus, as `hardware` shows it on the machine
 hw_pci_id    = "{{pci}}"    # this chip and no other of the class
 hw_pci_bar   = 0              # which of its register windows

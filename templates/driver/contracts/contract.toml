@@ -11,7 +11,7 @@ limit   = "16MiB"
 
 [capabilities]
 log_write = true      # write lines to the kernel log
-# A driver that ANSWERS other programs receives their messages, and must say so. Without this line `gs::ipc::recv` ends it:
+# A driver that answers other programs, or waits for their answers, receives messages, and must say so. Without this line `gs::ipc::recv` ends it:
 # ipc_receive = ["{{name}}"]
 # The device, by what the PCI bus says it is: class, subclass and programming interface, six hex digits.
 # This one is QEMU's teaching device `edu` (`-device edu`), class 00:ff:00, which no driver in GodspeedOS

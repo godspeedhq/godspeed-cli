@@ -9,5 +9,5 @@ limit   = "8MiB"
 
 [capabilities]
 log_write   = true           # write lines to the kernel log
-ipc_receive = ["{{name}}"]   # be asked by other programs. Without it `gs::ipc::recv` ends the driver
+ipc_receive = ["{{name}}"]   # be asked by other programs, and be answered by them. Without it `gs::ipc::recv` ends the driver
 hw_usb      = "{{usb}}"    # the device, by vendor and product. It has no registers, interrupt or memory of its own
