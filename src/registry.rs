@@ -20,9 +20,9 @@ use std::time::Duration;
 pub const OFFICIAL: &str = OFFICIAL_ADDRESSES[0];
 /// Every address the official registry answers at, newest first. It is ONE registry - one root, pinned by
 /// [`OFFICIAL_ROOT`] - whichever address reaches it, so a token, the trust remembered for it and a `login`
-/// default are the same at each (`key`). A new address goes in FRONT, in a release, and the ones it replaces
-/// stay listed for as long as they still answer: nobody logs in again, and nothing is trusted afresh.
-pub const OFFICIAL_ADDRESSES: &[&str] = &["https://godspeed-registry.bankole-422.workers.dev"];
+/// default are the same at each (`key`). A new address goes in FRONT, in a release, and one it replaces stays
+/// listed while it still answers. The registry's first address does not: it was retired on 2026-12-31.
+pub const OFFICIAL_ADDRESSES: &[&str] = &["https://registry.godspeedhq.org"];
 /// The digest of the official registry's root 1: on first contact with OFFICIAL, its root is accepted only if
 /// it has this digest, as if `--trust-root` had been given. Later roots are each verified by the one before.
 pub const OFFICIAL_ROOT: &str = "sha256:d769d1a64c3105c8da0ffcc2f54aba1c3a16ce4ae707a6d206556f08824a146d";
@@ -442,7 +442,7 @@ pub fn is_official(url: &str) -> bool {
     official_in(OFFICIAL_ADDRESSES, url)
 }
 
-/// What a registry's token and remembered trust are filed under: the official registry's under its OLDEST
+/// What a registry's token and remembered trust are filed under: the official registry's under its NOWEST
 /// address, the one every file already written names, so adding an address moves nothing; any other
 /// registry's under its own address.
 pub fn key(url: &str) -> &str {
@@ -465,25 +465,24 @@ fn key_in<'u>(list: &[&'static str], url: &'u str) -> &'u str {
 mod tests {
     use super::*;
 
-    const OLD: &str = "https://godspeed-registry.bankole-422.workers.dev";
+    const NOW: &str = "https://registry.godspeedhq.org";
 
     #[test]
-    fn today_the_official_registry_has_one_address() {
-        assert_eq!(OFFICIAL_ADDRESSES, [OLD]);
-        assert_eq!(OFFICIAL, OLD);
-        assert!(is_official(OLD) && is_official(&format!("{OLD}/")));
-        assert_eq!(key(OLD), OLD);
+    fn the_official_registry_has_one_address() {
+        assert_eq!(OFFICIAL_ADDRESSES, [NOW]);
+        assert_eq!(OFFICIAL, NOW);
+        assert!(is_official(NOW) && is_official(&format!("{NOW}/")));
+        assert_eq!(key(NOW), NOW);
         assert!(!is_official("https://example.org"));
         assert_eq!(key("https://example.org/"), "https://example.org");
     }
 
     #[test]
     fn an_added_address_files_under_the_oldest() {
-        // The list as it would be once an address is added in front of today's.
-        let list: &[&'static str] = &["https://registry.example", OLD];
+        let list: &[&'static str] = &["https://registry.example", NOW];
         assert!(official_in(list, "https://registry.example/"));
-        assert_eq!(key_in(list, "https://registry.example"), OLD);
-        assert_eq!(key_in(list, OLD), OLD);
+        assert_eq!(key_in(list, "https://registry.example"), NOW);
+        assert_eq!(key_in(list, NOW), NOW);
         assert_eq!(key_in(list, "https://other.example"), "https://other.example");
     }
 
@@ -492,7 +491,7 @@ mod tests {
         let mut creds = Credentials::default();
         creds
             .registries
-            .insert(OLD.to_string(), Entry { token: "gsp_x".into() });
+            .insert(NOW.to_string(), Entry { token: "gsp_x".into() });
         assert_eq!(
             creds.registries.get(key(OFFICIAL)).map(|e| e.token.as_str()),
             Some("gsp_x")

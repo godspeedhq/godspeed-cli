@@ -692,7 +692,7 @@ fn a_bad_manifest_says_where_and_what_was_expected() {
 
 #[test]
 fn with_no_registry_named_the_official_one_is_used() {
-    const OFFICIAL: &str = "https://godspeed-registry.bankole-422.workers.dev";
+    const OFFICIAL: &str = "https://registry.godspeedhq.org";
     let dir = scratch("no_registry");
     // Without a token, neither needs the network to refuse: they say which registry they meant.
     for verb in ["logout", "whoami"] {

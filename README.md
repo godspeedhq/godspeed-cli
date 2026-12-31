@@ -221,11 +221,10 @@ credentials.
 
 The official registry ([godspeed-registry](https://github.com/godspeedhq/godspeed-registry)) is live at
 
-    https://godspeed-registry.bankole-422.workers.dev
+    https://registry.godspeedhq.org
 
 and is the default: with no `--registry`, no `GODSPEED_REGISTRY` and no other registry chosen by `login`,
-the CLI uses it. (The address is temporary - it moves to a custom domain, and the default moves with a CLI
-release.) Its trust root is built in: on first contact the CLI accepts the official registry's root only if
+the CLI uses it. Its trust root is built in: on first contact the CLI accepts the official registry's root only if
 its digest is `sha256:d769d1a64c3105c8da0ffcc2f54aba1c3a16ce4ae707a6d206556f08824a146d`. So verifying a
 published package is just
 

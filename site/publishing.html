@@ -41,7 +41,7 @@
 
   <div class="note">
     <p><strong>The official registry is live</strong> at
-    <code>https://godspeed-registry.bankole-422.workers.dev</code>, and it is the CLI's default, with its root
+    <code>https://registry.godspeedhq.org</code>, and it is the CLI's default, with its root
     of trust built in. (The address is temporary: it moves to a custom domain, and the default moves with a
     CLI release.) <code>--registry</code>, <code>GODSPEED_REGISTRY</code> or <code>godspeed login</code>
     choose another. Publishers are approved by hand for now, by the registry's maintainer.</p>
@@ -66,7 +66,7 @@
     <li>
       <h3>Make your token</h3>
 <pre><span class="p">$ </span>godspeed login
-<span class="o">Made a publisher token for https://godspeed-registry.bankole-422.workers.dev, stored in
+<span class="o">Made a publisher token for https://registry.godspeedhq.org, stored in
 ~/.config/godspeed/credentials.toml (readable by you alone).
 Its fingerprint:
   sha256:7555d1395fd4b16f16db195c707335aa748c4f5c84d7c2b27db0a5f87ca2a917
@@ -79,7 +79,7 @@ Send the registry maintainer this fingerprint - never the token itself - and you
     <li>
       <h3>Check it</h3>
 <pre><span class="p">$ </span>godspeed whoami
-<span class="o">alice on https://godspeed-registry.bankole-422.workers.dev
+<span class="o">alice on https://registry.godspeedhq.org
   may publish under: alice/
   token expires:     2027-01-14T10:34:09Z
   token from:        stored credentials
@@ -95,7 +95,7 @@ Send the registry maintainer this fingerprint - never the token itself - and you
 <span class="o">Creating package...
 Verifying package...
 Signing with ed25519:b79a6e80...
-Authenticating with https://godspeed-registry.bankole-422.workers.dev...
+Authenticating with https://registry.godspeedhq.org...
 Reserving alice/hello@0.1.0...
 Reserved until 2026-10-16T10:51:53Z.
 Uploading contract.toml (439 bytes)...
@@ -134,7 +134,7 @@ send the registry maintainer the fingerprint - never the token - and your accoun
   <p>Send the fingerprint to the maintainer as before, then give the job two secrets and nothing else:</p>
 <span class="file">.github/workflows/publish.yml (excerpt)</span>
 <pre>env:
-  GODSPEED_REGISTRY: https://godspeed-registry.bankole-422.workers.dev
+  GODSPEED_REGISTRY: https://registry.godspeedhq.org
   GODSPEED_TOKEN: ${{ secrets.GODSPEED_TOKEN }}             <span class="c"># the token from `token new`</span>
   GODSPEED_SIGNING_KEY: ${{ secrets.GODSPEED_SIGNING_KEY }} <span class="c"># the secret line of signing-key.toml</span>
 steps:
@@ -145,7 +145,7 @@ steps:
   <p>Downloading needs no account. <code>fetch</code> checks a release the way a Godspeed machine will before
   installing it, and keeps nothing it could not verify:</p>
 <pre><span class="p">$ </span>godspeed fetch godspeed/hello@0.1.0
-<span class="o">Checking https://godspeed-registry.bankole-422.workers.dev's trust metadata...
+<span class="o">Checking https://registry.godspeedhq.org's trust metadata...
 First contact with the official registry: its root 1 matches the one built into this CLI.
 Downloading contract.toml...
 Downloading x86_64.elf...

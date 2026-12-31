@@ -1,16 +1,18 @@
 # Publishing: the registry protocol, its control plane, and its trust model
 
 **Status: BUILT and live, decisions taken 2026-10-15 (section 9).** `godspeed-registry` is the Worker at
-`https://godspeed-registry.bankole-422.workers.dev`, first published to on 2026-10-16, and `godspeed publish`
-uses it. Phase 2 (trusted publishing from CI, section 4) is not built, and neither is the custom domain.
+`https://registry.godspeedhq.org`, first published to on 2026-10-16, and `godspeed publish`
+uses it. Phase 2 (trusted publishing from CI, section 4) is not built.
 
-Storage is chosen: the Cloudflare R2 bucket `godspeedos-packages`, with a custom domain to come. Everything
+Storage is chosen: the Cloudflare R2 bucket `godspeedos-packages`, reached through the Worker. Everything
 else here is built so that choice stays an implementation detail (CLAUDE.md, "External Services").
 
-**When the custom domain comes,** its address goes in front of `OFFICIAL_ADDRESSES` (`src/registry.rs`) in a
-release, and the `workers.dev` address stays listed while it answers. The CLI treats every address on that list
-as one registry, pinned by one root: a token, the trust remembered for it and a `login` default are filed under
-the oldest address, so nobody logs in again and nothing is trusted afresh. No domain is assumed before then.
+**The domain came on 2026-12-31,** and the registry's first address, a `workers.dev` one, was retired with it:
+nobody outside the project used a release yet. A CLI of an earlier release is updated, and its stored login moved,
+as GodspeedOS's `docs/registry-address.md` says. Should the address ever change again, the new one goes in front
+in `OFFICIAL_ADDRESSES` (`src/registry.rs`) and the old one stays listed while it answers. The CLI treats every
+address on that list as one registry, pinned by one root: a token, the trust remembered for it and a `login`
+default are filed under the oldest, so nobody logs in again and nothing is trusted afresh.
 
 ---
 
