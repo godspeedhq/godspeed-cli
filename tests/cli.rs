@@ -332,6 +332,8 @@ fn a_driver_that_tells_about_the_machine_can_be_asked() {
         ("machine_facts", receive, true),
         ("net_frames", "", false),
         ("net_frames", receive, true),
+        ("settings", "", false),
+        ("settings", receive, true),
     ] {
         std::fs::write(
             p.join("contracts").join("mfacts.toml"),
@@ -343,7 +345,7 @@ fn a_driver_that_tells_about_the_machine_can_be_asked() {
         .unwrap();
         let said = stderr(&godspeed(&p, Some(&os), &["check"]));
         assert_eq!(
-            !said.contains("nothing could ask it"),
+            !said.contains("nothing could reach it"),
             allowed,
             "{key} {receives}: {said}"
         );

@@ -221,8 +221,9 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
 
     // `machine_facts` says that the driver answers `hardware status`, and `net_frames` that it answers for a network card.
     // Without `ipc_receive` it cannot be asked, and the machine then has no such facts, or no network, with nothing to say why.
+    // `settings` is given its file as a message, so it is the same: it would never have one.
     let asked = contract.get("capabilities");
-    let tells = ["machine_facts", "net_frames"].into_iter().find(|key| {
+    let tells = ["machine_facts", "net_frames", "settings"].into_iter().find(|key| {
         asked
             .and_then(|c| c.get(key))
             .and_then(|h| h.as_bool())
@@ -235,13 +236,28 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
     if let Some(key) = tells.filter(|_| !receives) {
         problems.push(
             problem(format!(
-                "The contract {} declares `{key}`, and has no `ipc_receive`: nothing could ask it.",
+                "The contract {} declares `{key}`, and has no `ipc_receive`: nothing could reach it.",
                 rel.display(),
             ))
             .next(format!(
                 "Add ipc_receive = [\"{}\"] to [capabilities].",
                 contract.get("name").and_then(|n| n.as_str()).unwrap_or("<its name>"),
             )),
+        );
+    }
+
+    // `settings` is for what runs on: a utility is over before its file would come, and an app is given none.
+    let keeps = asked
+        .and_then(|c| c.get("settings"))
+        .and_then(|h| h.as_bool())
+        .unwrap_or(false);
+    if keeps && !matches!(project.kind, ProjectKind::Service | ProjectKind::Driver) {
+        problems.push(
+            problem(format!(
+                "The contract {} declares `settings`, which only a service or a driver is given.",
+                rel.display(),
+            ))
+            .next("Remove `settings` from [capabilities]."),
         );
     }
 

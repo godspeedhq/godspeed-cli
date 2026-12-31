@@ -12,4 +12,5 @@ log_write   = true           # write lines to the kernel log
 ipc_receive = ["{{name}}"]   # be asked by other programs, and be answered by them. Without it `gs::ipc::recv` ends the driver
 hw_device   = "{{device}}"   # a device on no bus: its kind is its whole name, and GodspeedOS knows where it is
 # machine_facts = true       # it knows the battery, the fan or how hot something is, and answers `hardware status` (`gs::driver::machine`)
+# settings     = true         # keep settings over a restart, in one file of its own (`gs::settings`; needs ipc_receive)
 # ipc_send = ["random"]      # it has a generator of random numbers, and offers them (`gs::random::offer`)
