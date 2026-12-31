@@ -678,6 +678,7 @@ fn a_driver_for_a_device_on_no_bus() {
         ("tpm", "security_chip", "driver::registers"),
         ("keys", "key_memory", "driver::ports"),
         ("heat", "processor_temperature", "driver::ports"),
+        ("sticks", "memory_sticks", "driver::ports"),
     ] {
         let o = new("driver", name, device);
         assert_eq!(code(&o), 0, "{}", stderr(&o));

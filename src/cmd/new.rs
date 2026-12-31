@@ -251,6 +251,7 @@ const NO_BUS: &[(&str, bool)] = &[
     ("security_chip", false),
     ("key_memory", true),
     ("processor_temperature", true),
+    ("memory_sticks", true),
 ];
 
 /// What a network card's driver (class 02) has instead of the same files of [`CHIP`]: it answers for the machine's network.

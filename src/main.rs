@@ -66,7 +66,7 @@ enum Command {
         /// A driver for this USB device: its vendor and product, as in 0403:6001. Several that work alike: commas between them
         #[arg(long, value_name = "VENDOR:PRODUCT", conflicts_with = "pci")]
         usb: Option<String>,
-        /// A driver for a device on no bus: keyboard_controller, embedded_controller, security_chip, key_memory or processor_temperature
+        /// A driver for a device on no bus: keyboard_controller, embedded_controller, security_chip, key_memory, processor_temperature or memory_sticks
         #[arg(long, value_name = "KIND", conflicts_with_all = ["pci", "usb"])]
         device: Option<String>,
         /// The GodspeedOS release to build against (default: the latest)
