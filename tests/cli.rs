@@ -677,6 +677,7 @@ fn a_driver_for_a_device_on_no_bus() {
         ("ec", "embedded_controller", "driver::ports"),
         ("tpm", "security_chip", "driver::registers"),
         ("keys", "key_memory", "driver::ports"),
+        ("heat", "processor_temperature", "driver::ports"),
     ] {
         let o = new("driver", name, device);
         assert_eq!(code(&o), 0, "{}", stderr(&o));
