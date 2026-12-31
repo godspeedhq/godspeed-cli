@@ -398,6 +398,37 @@ fn an_os_library_is_from_the_same_release_as_the_stdlib() {
     assert!(said.contains("`godspeed-usb` and `godspeed`"), "{said}");
 }
 
+/// A list of devices that GodspeedOS would refuse is refused here, in words that say what is wrong with it.
+#[test]
+fn a_bad_list_of_devices_is_said_plainly() {
+    let dir = scratch("ids");
+    let os = fixture_os();
+    let new = ["new", "driver", "usbs", "--usb", "0403:6001"];
+    assert_eq!(code(&godspeed(&dir, Some(&os), &new)), 0);
+    let p = dir.join("usbs");
+    let c = p.join("contracts/usbs.toml");
+    let good = std::fs::read_to_string(&c).unwrap();
+    let many: Vec<String> = (0..17).map(|i| format!("\"0403:60{i:02}\"")).collect();
+    let many = format!("[{}]", many.join(", "));
+    for (list, says) in [
+        ("[\"0403:6001\", \"0403:6001\"]", "`hw_usb`"),
+        ("[\"046d:c077\", \"046D:C077\"]", "`hw_usb`"),
+        ("[]", "`hw_usb`"),
+        ("\"0403\"", "`hw_usb`"),
+        (many.as_str(), "`hw_usb`"),
+        ("[\n  \"0403:6001\",\n]", "on one line"),
+    ] {
+        std::fs::write(&c, good.replacen("\"0403:6001\"", list, 1)).unwrap();
+        let o = godspeed(&p, Some(&os), &["check"]);
+        assert_ne!(code(&o), 0, "{list}");
+        let said = stderr(&o);
+        assert!(said.contains(says) && !said.contains("oneOf"), "{list}: {said}");
+    }
+    std::fs::write(&c, good.replacen("\"0403:6001\"", "[\"0403:6001\", \"0403:6010\"]", 1)).unwrap();
+    let o = godspeed(&p, Some(&os), &["check"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+}
+
 #[test]
 fn no_package_may_ask_for_the_system_storage_keys() {
     // The USB disk the system keeps its files on, and a device left out of the IOMMU, are the system's alone;
@@ -572,9 +603,14 @@ fn a_driver_for_a_named_chip() {
     ] {
         assert!(!std::fs::read_to_string(p.join(f)).unwrap().contains("{{"), "{f}");
     }
+    // Several that work alike: a list in the contract, on one line, which `godspeed check` accepts.
+    assert_eq!(code(&new("driver", "two", "8086:10EA,8086:10eb", "020000")), 0);
+    let of = |name: &str, file: &str| std::fs::read_to_string(dir.join(name).join(file)).unwrap();
+    assert!(of("two", "contracts/two.toml").contains("hw_pci_id    = [\"8086:10ea\", \"8086:10eb\"]"));
+    let o = godspeed(&dir.join("two"), Some(&os), &["check"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
     // A network card's (class 02) answers for the machine's network, and any other does not.
     assert_eq!(code(&new("driver", "card", "8086:10ea", "020000")), 0);
-    let of = |name: &str, file: &str| std::fs::read_to_string(dir.join(name).join(file)).unwrap();
     assert!(
         of("card", "contracts/card.toml").contains("net_frames") && of("card", "src/main.rs").contains("net::serve")
     );
@@ -583,6 +619,8 @@ fn a_driver_for_a_named_chip() {
         ("driver", "8086", "118000"),
         ("driver", "8086:3b32", "1180"),
         ("driver", "8086:3b3g", "118000"),
+        ("driver", "8086:3b32,", "118000"),
+        ("driver", "8086:3b32,8086:3B32", "118000"),
         ("service", "8086:3b32", "118000"),
     ];
     for (kind, pci, class) in bad {

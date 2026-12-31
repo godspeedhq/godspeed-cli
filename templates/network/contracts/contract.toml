@@ -12,6 +12,6 @@ log_write    = true           # write lines to the kernel log
 ipc_receive  = ["{{name}}"]   # be asked by the system's `nic-driver`, which stands between this driver and the network
 net_frames   = true           # it answers for the network card (`gs::driver::net`)
 hw_pci_class = "{{class}}"       # the card's class on the PCI bus, as `hardware` shows it on the machine
-hw_pci_id    = "{{pci}}"    # this chip and no other of the class
+hw_pci_id    = "{{pci}}"    # the chip, or a list of up to 16 that work alike; no other of the class
 hw_pci_bar   = 0              # which of its register windows
 hw_dma       = "64KiB"        # its rings and buffers, at most 2MiB. The operator is asked about it on its own

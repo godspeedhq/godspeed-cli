@@ -146,7 +146,50 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
         }
     };
 
+    // A machine reads a contract line by line, so a list is written on one: TOML allows several, and GodspeedOS does not.
+    for (i, line) in text.lines().enumerate() {
+        let value = line.split_once('=').map_or("", |(_, v)| v.trim_start());
+        if !line.trim_start().starts_with('#') && value.starts_with('[') && !value.contains(']') {
+            problems.push(
+                problem(format!(
+                    "Line {} of the contract {} begins a list that does not end on that line, and GodspeedOS refuses it.",
+                    i + 1,
+                    rel.display()
+                ))
+                .next("Write the whole list on one line."),
+            );
+        }
+    }
+
+    // The devices a driver is for, said plainly: the schema's own words for a bad list name no ID and no rule.
+    let mut bad_ids = Vec::new();
+    for (key, one) in [("hw_pci_id", "10ec:8139"), ("hw_usb", "0403:6001")] {
+        let Some(value) = contract.get("capabilities").and_then(|c| c.get(key)) else {
+            continue;
+        };
+        let each = match value {
+            toml::Value::Array(a) => a.iter().map(|v| v.as_str().unwrap_or("")).collect(),
+            v => vec![v.as_str().unwrap_or("")],
+        };
+        if !super::new::ids_ok(each) {
+            bad_ids.push(format!("/capabilities/{key}"));
+            problems.push(
+                problem(format!(
+                    "`{key}` in the contract {} is not one device's ID, nor a list of up to {} different ones.",
+                    rel.display(),
+                    super::new::IDS_MAX
+                ))
+                .expected(format!(
+                    "`{key} = \"{one}\"`: the maker and the part, four hex digits each, in either letter case"
+                )),
+            );
+        }
+    }
+
     for msg in schema_errors(platform, &contract) {
+        if bad_ids.iter().any(|at| msg.contains(at)) {
+            continue;
+        }
         problems.push(
             problem(format!(
                 "The contract {} does not satisfy the GodspeedOS contract schema: {msg}",

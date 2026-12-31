@@ -297,16 +297,25 @@ const NOT_YET: &[(&str, &str, &str)] = &[];
 
 const KINDS: &str = "service, utility, app, driver, library";
 
+/// What a new driver is for: at most one of the three.
+#[derive(Clone, Copy, Default)]
+pub struct Drives<'a> {
+    /// PCI: the maker and part, one or several, and the class.
+    pub chip: Option<(&'a str, &'a str)>,
+    pub usb: Option<&'a str>,
+    /// A part on no bus, by the name the kernel has for its kind.
+    pub device: Option<&'a str>,
+}
+
 pub fn run(
     platform: &Platform,
     kind: &str,
     name: &str,
     dir: Option<&Path>,
     publisher: Option<&str>,
-    chip: Option<(&str, &str)>,
-    usb: Option<&str>,
-    device: Option<&str>,
+    drives: Drives<'_>,
 ) -> Result<PathBuf> {
+    let Drives { chip, usb, device } = drives;
     let kind = match kind {
         "service" => ProjectKind::Service,
         "utility" => ProjectKind::Utility,
@@ -383,8 +392,10 @@ pub fn run(
     let what = device.map_or(format!("the PCI device {pci}"), |d| format!("a machine's {d}"));
     let fill = |s: &str| {
         s.replace("{{name}}", name)
+            .replace("\"{{pci}}\"", &as_ids(&pci))
             .replace("{{pci}}", &pci)
             .replace("{{class}}", &class)
+            .replace("\"{{usb}}\"", &as_ids(&usb))
             .replace("{{usb}}", &usb)
             .replace("{{what}}", &what)
             .replace("{{device}}", device.unwrap_or_default())
@@ -456,12 +467,33 @@ fn hex(s: &str, n: usize) -> bool {
     s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+/// The most devices one contract names (`services/godspeed-pm/src/check.rs`, `IDS_MAX`).
+pub const IDS_MAX: usize = 16;
+
+/// `--pci` or `--usb` as the contract writes it: one device's ID, or a list of them.
+fn as_ids(ids: &str) -> String {
+    let each: Vec<String> = ids.split(',').map(|id| format!("\"{id}\"")).collect();
+    match each.as_slice() {
+        [one] => one.clone(),
+        many => format!("[{}]", many.join(", ")),
+    }
+}
+
+/// Are these one device's ID or several, each a maker and a part, and none of them twice? Letter case does not tell two apart.
+pub fn ids_ok<'a>(ids: impl IntoIterator<Item = &'a str>) -> bool {
+    let ids: Vec<String> = ids.into_iter().map(str::to_lowercase).collect();
+    let each = |id: &String| id.split_once(':').is_some_and(|(v, d)| hex(v, 4) && hex(d, 4));
+    (1..=IDS_MAX).contains(&ids.len())
+        && ids.iter().all(each)
+        && ids.iter().enumerate().all(|(i, id)| !ids[..i].contains(id))
+}
+
 /// `--usb`, as the contract writes it.
 fn check_usb(kind: ProjectKind, usb: &str) -> Result<()> {
     let problem = if kind != ProjectKind::Driver {
         "Only a driver is given a device."
-    } else if !usb.split_once(':').is_some_and(|(v, p)| hex(v, 4) && hex(p, 4)) {
-        "--usb is not a vendor and a product."
+    } else if !ids_ok(usb.split(',')) {
+        "--usb is not a vendor and a product, nor up to 16 different ones with commas between them."
     } else {
         return Ok(());
     };
@@ -501,8 +533,8 @@ fn check_device(kind: ProjectKind, device: &str) -> Result<bool> {
 fn check_chip(kind: ProjectKind, pci: &str, class: &str) -> Result<()> {
     let problem = if kind != ProjectKind::Driver {
         "Only a driver is given a device."
-    } else if !pci.split_once(':').is_some_and(|(v, d)| hex(v, 4) && hex(d, 4)) {
-        "--pci is not a vendor and a device."
+    } else if !ids_ok(pci.split(',')) {
+        "--pci is not a vendor and a device, nor up to 16 different ones with commas between them."
     } else if !hex(class, 6) {
         "--class is not six hex digits."
     } else {

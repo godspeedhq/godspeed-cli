@@ -57,13 +57,13 @@ enum Command {
         /// The namespace a package of it is published under (a service's `publisher` in godspeed.toml)
         #[arg(long, value_name = "NAME")]
         publisher: Option<String>,
-        /// A driver for this PCI chip: its vendor and device, as in 8086:3b32
+        /// A driver for this PCI chip: its vendor and device, as in 8086:3b32. Several that work alike: commas between them
         #[arg(long, value_name = "VENDOR:DEVICE", requires = "class")]
         pci: Option<String>,
         /// The chip's PCI class: six hex digits, as in 118000
         #[arg(long, value_name = "CLASS", requires = "pci")]
         class: Option<String>,
-        /// A driver for this USB device: its vendor and product, as in 0403:6001
+        /// A driver for this USB device: its vendor and product, as in 0403:6001. Several that work alike: commas between them
         #[arg(long, value_name = "VENDOR:PRODUCT", conflicts_with = "pci")]
         usb: Option<String>,
         /// A driver for a device on no bus: keyboard_controller, embedded_controller, security_chip or key_memory
@@ -334,9 +334,11 @@ fn dispatch(cli: Cli) -> diag::Result<()> {
                 &name,
                 dir.as_deref(),
                 publisher.as_deref(),
-                pci.as_deref().zip(class.as_deref()),
-                usb.as_deref(),
-                device.as_deref(),
+                cmd::new::Drives {
+                    chip: pci.as_deref().zip(class.as_deref()),
+                    usb: usb.as_deref(),
+                    device: device.as_deref(),
+                },
             )?;
             println!(
                 "Created {kind} {name} in {} (GodspeedOS {})",
