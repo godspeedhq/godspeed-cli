@@ -627,6 +627,32 @@ fn a_driver_for_a_usb_device() {
     }
 }
 
+/// `--device` writes a driver for a device on no bus: by its ports, or by its registers.
+#[test]
+fn a_driver_for_a_device_on_no_bus() {
+    let dir = scratch("nobus");
+    let os = fixture_os();
+    let new = |kind: &str, name: &str, d: &str| godspeed(&dir, Some(&os), &["new", kind, name, "--device", d]);
+    for (name, device, way) in [
+        ("ec", "embedded_controller", "driver::ports"),
+        ("tpm", "security_chip", "driver::registers"),
+    ] {
+        let o = new("driver", name, device);
+        assert_eq!(code(&o), 0, "{}", stderr(&o));
+        let of = |file: &str| std::fs::read_to_string(dir.join(name).join(file)).unwrap();
+        let contract = of(&format!("contracts/{name}.toml"));
+        assert!(contract.contains(&format!("hw_device   = \"{device}\"")) && !contract.contains("hw_pci"));
+        assert!(of("src/main.rs").contains(way));
+        for f in ["src/main.rs", "src/chip.rs", "tests/lib.rs", "README.md", "gdcs.toml"] {
+            assert!(!of(f).contains("{{") && !of(f).contains("PCI"), "{f}");
+        }
+    }
+    for (kind, d) in [("driver", "toaster"), ("service", "security_chip")] {
+        assert_eq!(code(&new(kind, "bad", d)), 10, "{kind} {d}");
+        assert!(!dir.join("bad").exists());
+    }
+}
+
 /// What needs no device is tested on the workstation: a Cargo project in the program's `tests/`.
 #[test]
 fn a_programs_own_tests_run_here() {

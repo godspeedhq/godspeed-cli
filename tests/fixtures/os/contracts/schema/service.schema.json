@@ -36,30 +36,36 @@
     "capabilities": {
       "type": "object",
       "additionalProperties": false,
+      "anyOf": [{ "not": { "required": ["hw_pci_id"] } }, { "required": ["hw_pci_class"] }],
+      "not": { "required": ["hw_pci_id", "hw_device"] },
       "properties": {
         "ipc_send": {
           "type": "array",
-          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
-          "description": "Services this service may send IPC messages to. The send caps are minted from the spawn request's send peers; `scripts/contract_check.py` fails a service contract whose list differs from them."
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)?$" },
+          "description": "Services this service may send IPC messages to: a built-in by its name, or an installed package by its publisher/name, which the package must also require (docs/developer-services-design.md 16.2). The send caps are minted from the spawn request's send peers; `scripts/contract_check.py` fails a service contract whose list differs from them."
         },
         "ipc_receive": {
           "type": "array",
           "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
           "description": "Endpoint names this service owns and may receive on."
         },
-        "hw_usb_class": {
-          "type": "string",
-          "description": "SYSTEM-ONLY: the system's storage driver's USB disk, by interface class (`08`). A package that asks for it is refused."
-        },
-        "hw_confine": {
-          "type": "boolean",
-          "description": "SYSTEM-ONLY when false: a driver's PCI device left out of the IOMMU, honoured for a built-in whose reason the supervisor records. A package that says false is refused."
-        },
         "console_push": {
    "type": "boolean",
-   "description": "Authority to push bytes into the console INPUT ring the shell reads as typed commands (privbits::CONSOLE_PUSH; 6.4 SEC-2) - the keyboard drivers' job. It is NOT needed to print: `godspeed::io` prints through ConsoleWrite, which the kernel gates on LOG_WRITE. Granted from the spawn request, like every other privilege; declared here because 13.6 makes the contract the reviewable statement of what a service may do. `scripts/contract_check.py` fails a declaration the crate's code never uses (no `console_push(` call), because an unused grant of keystroke authority is an over-grant."
+   "description": "Authority to push bytes into the console INPUT ring the shell reads as typed commands (privbits::CONSOLE_PUSH; 6.4 SEC-2) - the keyboard drivers' job. It is NOT needed to print: `godspeed::io` prints through ConsoleWrite, which the kernel gates on LOG_WRITE. Granted from the spawn request, like every other privilege; declared here because 13.6 makes the contract the reviewable statement of what a service may do. `scripts/contract_check.py` fails a declaration the crate's code never uses (no `console_push(` call), because an unused grant of keystroke authority is an over-grant. A PACKAGE may ask for it only as the driver of the keyboard controller (`hw_device = \"keyboard_controller\"`), and the operator is asked about it by itself at install (14.1)."
   },
-  "log_write": {
+  "handover": {
+          "type": "boolean",
+          "description": "This service can hand its state to a newer version of itself and end, so an upgrade replaces it without stopping it (`gs::handover`, CLAUDE.md 2.5 amendment 2026-10-17). A declaration, not a grant: it asks for nothing. Without it, an upgrade stops the old version and starts the new one. A service's only: an app, a utility or a driver that declares it is refused (a driver because two drivers would program one device)."
+        },
+        "net_frames": {
+          "type": "boolean",
+          "description": "A driver that answers for a network card (gs::driver::net): the system's nic-driver stands between it and the network stack. A declaration, which grants nothing by itself; it needs ipc_receive, and the operator is asked about it at install (docs/network-card-package.md)."
+        },
+        "machine_facts": {
+          "type": "boolean",
+          "description": "This driver knows something about the machine it is in - its battery, its lid, its fan, how hot it is - and answers `about machine` (`gs::driver::machine`). A declaration, not a grant: it asks for nothing. It needs `ipc_receive`, to be asked."
+        },
+        "log_write": {
           "type": "boolean",
           "description": "Permission to write the kernel log: syscall 5, straight to the 16 KiB ring buffer and the serial console. NOT routed through any service - CLAUDE.md 11.4 (amendment 2026-09-04) exists to deny exactly that, so that observing a failure never depends on a service that can fail."
         },
@@ -89,13 +95,18 @@
         },
         "hw_device": {
           "type": "string",
-          "enum": ["ahci", "nic", "xhci", "ehci", "dwc2", "framebuffer", "test-irq", "audio_pwm", "wifi_sdio", "keyboard_controller"],
-          "description": "A NON-PCI device kind, named because nothing enumerates it: an SoC or boot fact (`dwc2` is soldered to the BCM283x, `framebuffer` is a Limine/mailbox handoff, `test-irq` is software). Each name is a lowercased SDK `hwclass::` constant; the spawn request carries that constant's number, which the kernel decodes to a `HwClass` variant. Reconciled against the `hwclass::` the supervisor's spawn row names by scripts/contract_check.py (services/ only, not examples/). `test-irq` is spelled with a hyphen and so could never match `hwclass::TEST_IRQ`; no contract uses it. PCI devices do NOT belong here - they are named by what the bus says they are, via `hw_pci_class` below (step D1). `ahci` is retained only because removing an enum member narrows the schema (13.5); nothing uses it - block-driver is `hw_pci_class = \"010601\"` now."
+          "enum": ["ahci", "nic", "xhci", "ehci", "dwc2", "framebuffer", "test-irq", "audio_pwm", "wifi_sdio", "keyboard_controller", "embedded_controller", "security_chip"],
+          "description": "A NON-PCI device kind, named because nothing enumerates it: an SoC or boot fact (`dwc2` is soldered to the BCM283x, `framebuffer` is a Limine/mailbox handoff, `test-irq` is software). Each name is a lowercased SDK `hwclass::` constant; the spawn request carries that constant's number, which the kernel decodes to a `HwClass` variant. Reconciled against the `hwclass::` the supervisor's spawn row names by scripts/contract_check.py (services/ only, not examples/). `test-irq` is spelled with a hyphen and so could never match `hwclass::TEST_IRQ`; no contract uses it. PCI devices do NOT belong here - they are named by what the bus says they are, via `hw_pci_class` below (step D1). `keyboard_controller` is a PC's (the 8042), which answers at I/O ports and has no register window: its driver uses `gs::driver::ports`. `embedded_controller` is a laptop's, reached the same way; its registers can be read and not written. `security_chip` is a PC's TPM, at the registers its specification fixes: its driver is given that one page and no DMA memory. `ahci` is retained only because removing an enum member narrows the schema (13.5); nothing uses it - block-driver is `hw_pci_class = \"010601\"` now."
         },
         "hw_pci_class": {
           "type": "string",
           "pattern": "^[0-9a-fA-F]{6}$",
           "description": "ANY PCI device, named by the industry-standard 24-bit (class, subclass, prog-if) triple as six hex digits - e.g. \"010601\" AHCI, \"020000\" ethernet, \"0c0330\" xHCI. A driver for a device this kernel has never heard of needs NO kernel change: the supervisor puts the code in the spawn request and the PCI scan answers it. The runtime BAR ADDRESS is the one fact never written down (step D1)."
+        },
+        "hw_pci_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$",
+          "description": "WHICH device of `hw_pci_class`, by its vendor and device IDs (`10ec:8139`), for a driver written for one chip. It narrows the class and never replaces it: the class is what the kernel checks the named device against. The supervisor asks `hw-enumerator` for that device and starts the driver on it or not at all, never on another of the class. Without it the driver is given the first device of its class. Of two identical devices it is the first on the bus. Not with `hw_device`: a device on the board has no PCI ID (backlog/fixed/127)."
         },
         "hw_pci_bar": {
           "description": "Which BAR holds this device's registers - an INDEX (xHCI 0, AHCI 5), never an address - or \"auto\" for the first mapped MEMORY BAR. Belongs to the DRIVER, not the bus, which is why the contract states it.",
@@ -107,6 +118,28 @@
         "hw_pci_irq": {
           "type": "boolean",
           "description": "This driver takes an interrupt, so the kernel allocates a vector and programs MSI/MSI-X at spawn. Without it the driver polls. Reconciled against the supervisor's spawn row: a contract that stops declaring it while the row still asks for a vector is a FAIL, not a silent downgrade."
+        },
+        "hw_usb": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{4}:[0-9a-fA-F]{4}$",
+          "description": "An INSTALLED driver package's USB device, by its vendor and product IDs (`0403:6001`). A USB device has no register window of its own: its host (`xhci`, `dwc2`, `ehci`) binds it and the supervisor starts this driver when the host reports it attached, with that host as its peer; the driver asks the host for its transfers through `gs::driver::bus`. Stopped when the device leaves, started again when it returns. A device a GodspeedOS driver drives (the RTL8188CUS dongle, `wifi-usb`) is taken over while this package is installed (docs/developer-services-design.md 13.1). Mutually exclusive with `hw_pci_class`."
+        },
+        "hw_usb_class": {
+          "type": "string",
+          "description": "SYSTEM-ONLY: the system's storage driver's USB disk, by interface class - `08`, mass storage, the one class the USB hosts report (the supervisor's contract reader refuses any other, naming it). The supervisor grants a USB host named in `ipc_send` only while that host reports a disk bound, and none where the machine has the PCI device the contract also names (docs/driver-library.md, \"`block-driver`'s USB host from the device report\", 2026-12-06). A package that asks for it is refused."
+        },
+        "hw_clock_hz": {
+          "type": "integer",
+          "description": "The clock rate, in Hz, the kernel starts as part of a device kind's grant, for the one kind whose grant starts a clock: `audio_pwm`, the Pis' audio jack. The driver chooses the rate; the kernel derives the divider from the source it knows and refuses a rate it cannot make exactly, and refuses a rate named for any other kind (backlog/fixed/130)."
+        },
+        "hw_confine": {
+          "type": "boolean",
+          "description": "SYSTEM-ONLY when false: whether the driver's PCI device is confined by the IOMMU where one can (CLAUDE.md 6.4). Every driver is, unless its contract says false and the supervisor records the reason (`UNCONFINED`: block-driver, whose AHCI controller keeps a stale firmware DMA pointer). A package that says false is refused."
+        },
+        "hw_dma": {
+          "type": "string",
+          "pattern": "^[0-9]+(KiB|MiB)$",
+          "description": "An INSTALLED driver package's DMA arena: memory its device reads and writes itself, as a size (`64KiB`, `1MiB`), at most 2MiB. The kernel allocates it wherever it chooses and the driver lays it out with `gs::driver::arena`; a size is not an address, so naming one reaches nothing it was not granted. The operator approves it at install by a question of its own, because where no IOMMU confines the device (every Raspberry Pi and the VisionFive, an Intel PC, a PC device left in passthrough) a driver with an arena can reach all of memory (CLAUDE.md 6.4; docs/developer-services-design.md 13.1). In-tree drivers name their arena in the supervisor's spawn row instead, so none of them declares it."
         },
         "cpu_clock": {
           "type": "boolean",
@@ -129,12 +162,19 @@
     "placement": {
       "type": "object",
       "additionalProperties": false,
+      "not": { "required": ["core", "prefer_core"] },
       "properties": {
         "core": {
           "type": "integer",
           "minimum": 0,
           "maximum": 15,
-          "description": "Required core ID (§9.2). Omit for round-robin."
+          "description": "REQUIRED core (§9.2): started on this core or not at all - PlacementInvalid when it is not up. Omit placement for round-robin."
+        },
+        "prefer_core": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 15,
+          "description": "PREFERRED core (§9.2): this core when it is up, otherwise round-robin, and the kernel says so. Not with `core`."
         }
       }
     }

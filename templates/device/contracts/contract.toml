@@ -1,0 +1,15 @@
+# The driver's contract: what it REQUESTS. It grants nothing: the operator approves the device at `godspeed install`.
+# Format: contracts/schema/service.schema.json in GodspeedOS. `godspeed check` validates against it.
+name    = "{{name}}"
+version = "0.1.0"
+
+[resources.memory]
+request = "8MiB"
+limit   = "8MiB"
+
+[capabilities]
+log_write   = true           # write lines to the kernel log
+ipc_receive = ["{{name}}"]   # be asked by other programs. Without it `gs::ipc::recv` ends the driver
+hw_device   = "{{device}}"   # a device on no bus: its kind is its whole name, and GodspeedOS knows where it is
+# machine_facts = true       # it knows the battery, the fan or how hot something is, and answers `about machine` (`gs::driver::machine`)
+# ipc_send = ["random"]      # it has a generator of random numbers, and offers them (`gs::random::offer`)

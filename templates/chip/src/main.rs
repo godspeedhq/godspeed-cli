@@ -1,4 +1,4 @@
-//! {{name}}: a Godspeed driver for the PCI device {{pci}}.
+//! {{name}}: a Godspeed driver for {{what}}.
 //!
 //! It reads the first register and says it, then answers whoever asks with the same. Replace both with what the chip does.
 

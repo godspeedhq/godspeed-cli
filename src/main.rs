@@ -66,6 +66,9 @@ enum Command {
         /// A driver for this USB device: its vendor and product, as in 0403:6001
         #[arg(long, value_name = "VENDOR:PRODUCT", conflicts_with = "pci")]
         usb: Option<String>,
+        /// A driver for a device on no bus: keyboard_controller, embedded_controller or security_chip
+        #[arg(long, value_name = "KIND", conflicts_with_all = ["pci", "usb"])]
+        device: Option<String>,
         /// The GodspeedOS release to build against (default: the latest)
         #[arg(long, value_name = "VERSION")]
         os_release: Option<String>,
@@ -320,6 +323,7 @@ fn dispatch(cli: Cli) -> diag::Result<()> {
             pci,
             class,
             usb,
+            device,
             os_release,
         } => {
             let want = os_release.as_deref().map_or(Want::Latest, Want::Release);
@@ -332,6 +336,7 @@ fn dispatch(cli: Cli) -> diag::Result<()> {
                 publisher.as_deref(),
                 pci.as_deref().zip(class.as_deref()),
                 usb.as_deref(),
+                device.as_deref(),
             )?;
             println!(
                 "Created {kind} {name} in {} (GodspeedOS {})",
