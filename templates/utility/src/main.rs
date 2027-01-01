@@ -20,6 +20,7 @@ pub extern "C" fn {{entry}}(ctx: ServiceContext) -> ! {
     let mut buf = [0u8; gs::program::ARGS_MAX];
     let args = gs::program::args(&ctx, &mut buf);
     let mut out = gs::program::Output::new(&ctx);
+    // The shell prints the name and version above this, and answers `version` by itself.
     // Asked for help, it helped: that is a success. A word a utility does not know is a failure, with the same text.
     if args == "help" {
         let _ = writeln!(out, "usage: {{name}} [name]    greet the world, or whoever is named");
