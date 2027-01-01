@@ -68,6 +68,28 @@ pub fn select(platform: &Platform, arch: Option<&str>, all: bool) -> Result<Vec<
     Ok(vec![a])
 }
 
+/// Compiler flags that keep this computer's folders out of what is built.
+///
+/// A program keeps the source file's name beside each place it can panic, as the compiler was given it: a whole path, with the name of
+/// whoever built it in it. A package is for other people, so each folder a source can come from is written as what it is. The compiler takes the
+/// last that fits, so the home folder, which can hold all the others, is first.
+fn unnamed(platform: &Platform, project: &Project) -> Vec<String> {
+    let home = super::self_manage::home();
+    let tool = |set: &str, usual: &str| std::env::var_os(set).map(PathBuf::from).or_else(|| Some(home.as_ref()?.join(usual)));
+    [
+        (home.clone(), "/home"),
+        (tool("CARGO_HOME", ".cargo"), "/cargo"),
+        (tool("RUSTUP_HOME", ".rustup"), "/rustup"),
+        (Some(platform.root.clone()), "/godspeed-os"),
+        (Some(project.root.clone()), "/project"),
+    ]
+    .into_iter()
+    .filter_map(|(from, to)| Some((from?, to)))
+    .filter(|(from, _)| !from.as_os_str().is_empty())
+    .flat_map(|(from, to)| ["--remap-path-prefix".to_string(), format!("{}={to}", from.display())])
+    .collect()
+}
+
 pub fn run(platform: &Platform, project: &Project, arches: &[&'static Arch]) -> Result<Vec<Built>> {
     eprintln!("Validating project...");
     check::run(platform, project)?;
@@ -133,6 +155,7 @@ pub fn run(platform: &Platform, project: &Project, arches: &[&'static Arch]) -> 
     for arch in arches {
         eprintln!("Building {name} for {} ({})...", arch.name, arch.triple);
         let mut flags = platform.rustflags(arch.triple);
+        flags.extend(unnamed(platform, project));
         if project.kind.runs() {
             // How a service is linked is the OS's fact, read from its checkout (see `platform`).
             flags.push("-C".into());

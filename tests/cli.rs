@@ -1366,6 +1366,12 @@ fn built_for_every_architecture(kind: &str, p: &Path) {
             c => panic!("{kind} {triple}: unknown ELF class {c}"),
         };
         assert_ne!(entry, 0, "{kind} {triple}: entry point is 0");
+        // Where it was built is nobody else's business: a package is published.
+        for folder in [p.to_path_buf(), std::env::temp_dir(), PathBuf::from(std::env::var("GODSPEED_OS").unwrap())] {
+            let folder = folder.to_string_lossy().replace('\\', "/").to_lowercase();
+            let text = String::from_utf8_lossy(&elf).replace('\\', "/").to_lowercase();
+            assert!(!text.contains(&folder), "{kind} {triple}: it names {folder}");
+        }
     }
 }
 

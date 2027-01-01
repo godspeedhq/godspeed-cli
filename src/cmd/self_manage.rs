@@ -489,7 +489,7 @@ fn this_exe(doing: &str) -> Result<PathBuf, Diagnostic> {
     })
 }
 
-fn home() -> Option<PathBuf> {
+pub(super) fn home() -> Option<PathBuf> {
     let var = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     std::env::var_os(var).filter(|h| !h.is_empty()).map(PathBuf::from)
 }
