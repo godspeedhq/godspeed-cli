@@ -107,6 +107,11 @@ pub fn run(platform: &Platform, project: &Project, arches: &[&'static Arch], out
         .into());
     };
 
+    if project.license.is_none() {
+        eprintln!("warning: this package states no licence, so nobody can tell what they may do with it.");
+        eprintln!("         Add a line like  license = \"MIT\"  to godspeed.toml.");
+    }
+
     // Build (which validates first). Nothing is packaged from a build that did not complete.
     let built = build::run(platform, project, arches)?;
     eprintln!("Creating package...");

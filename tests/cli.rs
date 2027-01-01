@@ -870,6 +870,21 @@ fn package_needs_a_publisher_and_says_which_line_to_add() {
 }
 
 #[test]
+fn package_says_when_no_licence_is_stated() {
+    let dir = scratch("package_licence");
+    let os = fixture_os();
+    assert_eq!(code(&godspeed(&dir, Some(&os), &["new", "service", "hello"])), 0);
+    let manifest = dir.join("hello/godspeed.toml");
+    let with_publisher = std::fs::read_to_string(&manifest).unwrap() + "\npublisher = \"alice\"\n";
+    std::fs::write(&manifest, &with_publisher).unwrap();
+    let o = godspeed(&dir.join("hello"), Some(&os), &["package"]);
+    assert!(stderr(&o).contains("states no licence"), "{}", stderr(&o));
+    std::fs::write(&manifest, with_publisher + "license = \"MIT\"\n").unwrap();
+    let o = godspeed(&dir.join("hello"), Some(&os), &["package"]);
+    assert!(!stderr(&o).contains("states no licence"), "{}", stderr(&o));
+}
+
+#[test]
 fn package_refuses_a_library_with_the_reason() {
     let dir = scratch("package_library");
     let os = fixture_os();
