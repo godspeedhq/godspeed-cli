@@ -315,17 +315,17 @@ fn check_contract(platform: &Platform, project: &Project, cargo_name: &str, prob
         );
     }
 
-    // `hw_usb_class` (the USB disk the system keeps its files on) and `hw_confine = false` (a PCI device left out of
-    // the IOMMU) are the SYSTEM's too: the first is the system's storage driver's, given the USB host that reports a
-    // disk; the second only a built-in driver with its reason recorded may have. GodspeedOS refuses a package that
-    // asks for either, at `godspeed verify`, at install and at every start (`services/godspeed-pm/src/check.rs`,
-    // 2026-12-06). The schema allows both because the OS's own `block-driver` uses them.
+    // `hw_confine = false` (a PCI device left out of the IOMMU) is the SYSTEM's too: only a built-in driver with its
+    // reason recorded may have it. `hw_usb_class` (any USB stick or disk) is a driver's, in place of `hw_usb`. GodspeedOS
+    // refuses a package that breaks either rule, at `godspeed verify`, at install and at every start
+    // (`services/godspeed-pm/src/check.rs`). The schema allows both because the OS's own `block-driver` uses them.
     let caps = contract.get("capabilities");
-    if caps.and_then(|c| c.get("hw_usb_class")).is_some() {
+    let names = |key| caps.and_then(|c| c.get(key)).is_some();
+    if names("hw_usb_class") && (project.kind != crate::project::ProjectKind::Driver || names("hw_usb")) {
         problems.push(
             problem(format!(
-                "The contract {} asks for `hw_usb_class`, the USB disk the system keeps its files on: that is the \
-                 system's storage driver's alone, and GodspeedOS refuses a package that asks for it.",
+                "The contract {} asks for `hw_usb_class`, any USB stick or disk: that is for a driver, in place of \
+                 `hw_usb` and not beside it, and GodspeedOS refuses a package that asks for it otherwise.",
                 rel.display(),
             ))
             .next(

@@ -433,15 +433,15 @@ fn a_bad_list_of_devices_is_said_plainly() {
 
 #[test]
 fn no_package_may_ask_for_the_system_storage_keys() {
-    // The USB disk the system keeps its files on, and a device left out of the IOMMU, are the system's alone;
-    // GodspeedOS refuses a package that asks for either. `check` says so first, for every kind.
+    // A device left out of the IOMMU is the system's alone, and any USB stick or disk is a driver's, in place of a
+    // model; GodspeedOS refuses a package that asks otherwise. `check` says so first.
     let dir = scratch("system_only_kinds");
     let os = fixture_os();
-    for (key, line) in [
-        ("hw_usb_class", "hw_usb_class = \"08\""),
-        ("hw_confine", "hw_confine = false"),
+    for (key, line, kinds) in [
+        ("hw_usb_class", "hw_usb_class = \"08\"", &["service"][..]),
+        ("hw_confine", "hw_confine = false", &["driver", "service"][..]),
     ] {
-        for kind in ["driver", "service"] {
+        for kind in kinds {
             let name = format!("s{kind}{}", key.len());
             assert_eq!(code(&godspeed(&dir, Some(&os), &["new", kind, &name])), 0);
             let p = dir.join(&name);
